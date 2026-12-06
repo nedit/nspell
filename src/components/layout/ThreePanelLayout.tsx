@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 
@@ -19,9 +19,13 @@ interface Props {
 function useDrag(initial: number, min: number, max: number, reversed = false) {
   const [width, setWidth] = useState(initial);
   const startRef = useRef({ x: 0, w: 0 });
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => { cleanupRef.current?.(); }, []);
 
   const onMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
+    cleanupRef.current?.();
     startRef.current = { x: e.clientX, w: width };
     const onMove = (me: MouseEvent) => {
       const delta = me.clientX - startRef.current.x;
@@ -30,7 +34,9 @@ function useDrag(initial: number, min: number, max: number, reversed = false) {
     const onUp = () => {
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
+      cleanupRef.current = null;
     };
+    cleanupRef.current = onUp;
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }, [width, min, max, reversed]);

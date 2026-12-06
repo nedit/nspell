@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { BookOpen, Languages, Trash2, Plus, X, PanelLeftClose, Download, Upload, Save, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
@@ -7,6 +7,7 @@ import { ScrollArea } from '@project/components/ui/scroll-area';
 import { Separator } from '@project/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@project/components/ui/alert-dialog';
 import { dictionary } from '@/lib/dictionary';
+import { clearCache } from '@/lib/languagetool';
 import { downloadBackup, restoreBackup } from '@/lib/backup';
 import { LANGUAGES } from '@/types';
 import { toast } from 'sonner';
@@ -32,20 +33,25 @@ export default function LeftPanel({ language, onLanguageChange, onTranslate, tra
     return words.filter(w => w.includes(q));
   }, [words, search]);
 
-  const refreshWords = () => setWords(dictionary.getWords());
+  const refreshWords = useCallback(() => setWords(dictionary.getWords()), []);
+
+  useEffect(() => {
+    refreshWords();
+    return dictionary.subscribe(refreshWords);
+  }, [refreshWords]);
 
   const addWord = () => {
     const w = newWord.trim();
     if (!w) return;
     dictionary.addWord(w);
-    refreshWords();
+    clearCache();
     setNewWord('');
     toast.success(`«${w}» added to dictionary`);
   };
 
   const removeWord = (w: string) => {
     dictionary.removeWord(w);
-    refreshWords();
+    clearCache();
   };
 
   const handleExport = () => {
@@ -79,6 +85,7 @@ export default function LeftPanel({ language, onLanguageChange, onTranslate, tra
   const handleRestore = () => {
     const result = dictionary.restoreBackup();
     if (result) {
+      clearCache();
       refreshWords();
       toast.success(`Restored ${result.restored} words from backup`);
     } else {
@@ -195,7 +202,7 @@ export default function LeftPanel({ language, onLanguageChange, onTranslate, tra
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => { dictionary.reset(); refreshWords(); toast.info('Dictionary cleared'); }}>
+                  <AlertDialogAction onClick={() => { dictionary.reset(); clearCache(); refreshWords(); toast.info('Dictionary cleared'); }}>
                     Clear All
                   </AlertDialogAction>
                 </AlertDialogFooter>

@@ -77,76 +77,123 @@ export const spellRules: CheckerRule[] = ACCENT_PAIRS
     check: (text) => wbSearch(text, wrong, 'giu', [correct]),
   }));
 
-export const grammarRules: CheckerRule[] = [
-  // Universal grammar rules
+const matchFirstCase = (orig: string, repl: string): string => {
+  if (!orig || !repl) return repl;
+  const f = orig[0];
+  if (f !== f.toLowerCase() && f === f.toUpperCase() && repl[0] === repl[0].toLowerCase()) {
+    return repl[0].toUpperCase() + repl.slice(1);
+  }
+  return repl;
+};
+
+const AUTOCORRECT_TYPOS: Record<string, string> = {
+  teh: 'the', adn: 'and', taht: 'that', wiht: 'with', recieve: 'receive',
+  seperate: 'separate', definately: 'definitely', occured: 'occurred',
+  untill: 'until', becuase: 'because', thier: 'their', wich: 'which',
+  alot: 'a lot', dont: "don't", cant: "can't", wont: "won't",
+  didnt: "didn't", isnt: "isn't", wasnt: "wasn't", theyre: "they're",
+};
+
+export const autocorrectRules: CheckerRule[] = [
   {
-    id: 'repeated-word',
-    type: 'grammar',
-    message: 'Repeated word',
-    check: (text) =>
-      reSearch(text, '(\\p{L}{3,})[ \\t]+\\1(?!\\p{L})', 'giu', (m) => [m[1]]),
-  },
-  {
-    id: 'space-before-punct',
-    type: 'grammar',
-    message: 'Remove space before punctuation',
-    check: (text) =>
-      reSearch(text, '[ \\t]+([,;:!?])', 'g', (m) => [m[1]]),
-  },
-  {
-    id: 'missing-space-after-comma',
-    type: 'grammar',
-    message: 'Missing space after comma',
-    check: (text) =>
-      reSearch(text, ',(?![ \\n\\t0-9"\'»\\)])', 'g', () => []),
-  },
-  {
-    id: 'double-space',
-    type: 'grammar',
-    message: 'Double space — remove the extra one',
-    check: (text) =>
-      reSearch(text, '[ \\t]{2,}', 'g', () => [' ']),
-  },
-  {
-    id: 'double-punct',
-    type: 'grammar',
-    message: 'Redundant punctuation',
-    check: (text) =>
-      reSearch(text, '[!?]{2,}|[.]{4,}', 'g', (m) => [m[0][0]]),
-  },
-  {
-    id: 'lowercase-after-period',
-    type: 'grammar',
-    message: 'Lowercase letter after full stop',
+    id: 'autocorrect-doc-start-cap',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Capitalize first letter',
     check: (text) => {
-      const abbrev = /(?:π\.χ|κ\.λπ|κ\.ά|δηλ|βλ|σελ|αρ|e\.g|i\.e|etc|vs|dr|mr|mrs|ms|fig|approx|vol)$/i;
       const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
-      const regex = getCachedRegex('[.!?][ \\t]+([a-zα-ω])', 'gu');
+      const regex = getCachedRegex('(?:^|\\n)([ \\t«"“\'(\\[]*)(\\p{Ll})', 'gu');
       let m: RegExpExecArray | null;
       while ((m = regex.exec(text)) !== null) {
-        if (m[0].startsWith('.') && text[m.index - 1] === '.') continue; // ellipsis
-        const before = text.slice(0, m.index).match(/(\S+)$/)?.[1] || '';
-        if (abbrev.test(before)) continue;
-        results.push({
-          start: m.index,
-          end: m.index + m[0].length,
-          suggestions: [m[0].slice(0, -1) + m[1].toUpperCase()],
-        });
+        const prefixNewline = m[0].startsWith('\n') ? 1 : 0;
+        const letterIdx = m.index + prefixNewline + m[1].length;
+        const chunk = text.slice(letterIdx).match(/^\S+/)?.[0] || '';
+        if (/^(?:https?:\/\/|www\.|ftp:\/\/)|\S+@\S+\.\S+|\.\p{L}|\p{N}/iu.test(chunk)) continue;
+        if (/^[a-zα-ω]\)/i.test(chunk)) continue;
+        const ch = text[letterIdx];
+        const up = ch.toUpperCase();
+        if (up !== ch && up.length === 1) {
+          results.push({ start: letterIdx, end: letterIdx + 1, suggestions: [up] });
+        }
       }
       return results;
     },
   },
   {
-    id: 'no-space-after-period',
-    type: 'grammar',
-    message: 'Missing space after full stop',
+    id: 'autocorrect-sentence-cap',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Capitalize first letter after punctuation',
+    check: (text) => {
+      const abbrev = /(?:π\.χ|κ\.λπ|κ\.ά|δηλ|βλ|σελ|αρ|e\.g|i\.e|etc|vs|dr|mr|mrs|ms|fig|approx|vol)$/i;
+      const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
+      const regex = getCachedRegex('[.!?][ \\t]+(\\p{Ll})', 'gu');
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(text)) !== null) {
+        if (m[0].startsWith('.') && text[m.index - 1] === '.') continue;
+        const before = text.slice(0, m.index).match(/(\S+)$/)?.[1] || '';
+        if (abbrev.test(before)) continue;
+        const letterIdx = m.index + m[0].length - m[1].length;
+        const up = m[1].toUpperCase();
+        if (up !== m[1]) {
+          results.push({ start: letterIdx, end: letterIdx + m[1].length, suggestions: [up] });
+        }
+      }
+      return results;
+    },
+  },
+  {
+    id: 'autocorrect-english-i',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Capitalize English pronoun "I"',
+    check: (text) => {
+      const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
+      const regex = getCachedRegex("\\bi(?:'(?:m|ve|ll|d))?\\b", 'g');
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(text)) !== null) {
+        if (text[m.index + m[0].length] === ')') continue; // list item i)
+        const fixed = 'I' + m[0].slice(1);
+        results.push({ start: m.index, end: m.index + m[0].length, suggestions: [fixed] });
+      }
+      return results;
+    },
+  },
+  {
+    id: 'autocorrect-space-before-punct',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Remove extra space before punctuation',
+    check: (text) =>
+      reSearch(text, '[ \\t]+([,;:!?])', 'g', (m) => [m[1]]),
+  },
+  {
+    id: 'autocorrect-missing-space-comma',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Add space after comma',
+    check: (text) =>
+      reSearch(text, ',([^\\s0-9"\'»)\\]\\n])', 'g', (m) => [`, ${m[1]}`]),
+  },
+  {
+    id: 'autocorrect-double-space',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Replace multiple spaces with a single space',
+    check: (text) =>
+      reSearch(text, '[ \\t]{2,}', 'g', () => [' ']),
+  },
+  {
+    id: 'autocorrect-double-punct',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Clean repeated punctuation',
+    check: (text) =>
+      reSearch(text, '[!?]{2,}|[.]{4,}', 'g', (m) => [m[0].startsWith('.') ? '...' : m[0][0]]),
+  },
+  {
+    id: 'autocorrect-no-space-period',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Add space after full stop',
     check: (text) => {
       const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
       const regex = getCachedRegex('\\.(?![\\s\\d"\'»)\\]]|$)', 'gm');
       let m: RegExpExecArray | null;
       while ((m = regex.exec(text)) !== null) {
         const idx = m.index;
-        // Skip ellipses (...), URLs, emails, domains, filenames, and abbreviations like e.g. / π.χ.
         if (text[idx + 1] === '.' || text[idx - 1] === '.') continue;
         const surrounding = text.slice(Math.max(0, idx - 32), idx + 24);
         const token = (text.slice(0, idx + 1).match(/\S+$/)?.[0] || '') + (text.slice(idx + 1).match(/^\S+/)?.[0] || '');
@@ -158,20 +205,59 @@ export const grammarRules: CheckerRule[] = [
       return results;
     },
   },
-  // GB English specific grammar rules
+  {
+    id: 'autocorrect-common-slips',
+    type: 'autocorrect',
+    message: 'Auto-Correct: Common typing slip',
+    check: (text) => {
+      const keys = Object.keys(AUTOCORRECT_TYPOS).join('|');
+      return reSearch(text, `\\b(${keys})\\b`, 'gi', (m) => {
+        const repl = AUTOCORRECT_TYPOS[m[1].toLowerCase()];
+        return repl ? [matchFirstCase(m[1], repl)] : [];
+      }).filter(r => r.suggestions.length > 0);
+    },
+  },
+];
+
+export const grammarRules: CheckerRule[] = [
+  // Universal grammar rules
+  {
+    id: 'repeated-word',
+    type: 'grammar',
+    message: 'Repeated word — remove duplicate',
+    check: (text) =>
+      reSearch(text, '(\\p{L}{3,})[ \\t]+\\1(?!\\p{L})', 'giu', (m) => [m[1]]),
+  },
+  {
+    id: 'greek-double-comparative',
+    type: 'grammar',
+    message: 'Διπλός συγκριτικός — αρκεί το επίθετο χωρίς «πιο»',
+    check: (text) =>
+      reSearch(
+        text,
+        '\\bπιο\\s+(καλύτερ(?:ος|η|ο|οι|ες|α)|χειρότερ(?:ος|η|ο|οι|ες|α)|μεγαλύτερ(?:ος|η|ο|οι|ες|α)|μικρότερ(?:ος|η|ο|οι|ες|α))\\b',
+        'giu',
+        (m) => [m[1]],
+      ),
+  },
+  // GB English grammar rules
   {
     id: 'a-an-vowel',
     type: 'grammar',
     message: 'Use "an" before a vowel sound',
-    check: (text) =>
-      reSearch(text, '\\ba\\s+([aeiouAEIOU]\\w+)', 'g', (m) => [`an ${m[1]}`]),
+    check: (text) => {
+      const consonantSoundExceptions = /^(?:u(?:ser|seful|sual|nit|nique|niform|niversity|nion)|one|once|eu\w+)/i;
+      return reSearch(text, '\\ba\\s+([aeiouAEIOU]\\w+)', 'g', (m) => {
+        if (consonantSoundExceptions.test(m[1])) return [];
+        return [`an ${m[1]}`];
+      }).filter(r => r.suggestions.length > 0);
+    },
   },
   {
     id: 'an-consonant',
     type: 'grammar',
     message: 'Use "a" before a consonant sound',
     check: (text) => {
-      // Exclude words starting with silent h, etc.
       const exceptions = /^(hour|honest|honour|heir|herb)/i;
       return reSearch(text, '\\ban\\s+([bcdfgjklmnpqrstvwxyzBCDFGJKLMNPQRSTVWXYZ]\\w+)', 'g', (m) => {
         if (exceptions.test(m[1])) return [];
@@ -180,46 +266,100 @@ export const grammarRules: CheckerRule[] = [
     },
   },
   {
+    id: 'modal-of-have',
+    type: 'grammar',
+    message: 'Use "have" instead of "of" after modal verbs',
+    check: (text) =>
+      reSearch(text, '\\b(should|could|would|must|might)\\s+of\\b', 'gi', (m) => [`${m[1]} have`]),
+  },
+  {
+    id: 'comparative-then',
+    type: 'grammar',
+    message: 'Use "than" (comparison) instead of "then"',
+    check: (text) =>
+      reSearch(
+        text,
+        '\\b(better|worse|more|less|bigger|smaller|faster|slower|higher|lower|easier|harder)\\s+then\\b',
+        'gi',
+        (m) => [`${m[1]} than`],
+      ),
+  },
+  {
     id: 'its-vs-its',
     type: 'grammar',
     message: '"its" (possessive) vs "it\'s" (it is/has) — check usage',
-    check: (text) => {
-      // Flag "it's" followed by clear possessive nouns (exclude verbs like "it's going")
-      return reSearch(text, "\\bit's\\s+(own|ability|impact|effect|purpose|value|role|focus|goal|design|name|\\w+(?:tion|ment|ness|ity))\\b", 'gi', (m) => [`its ${m[1]}`]);
-    },
+    check: (text) =>
+      reSearch(text, "\\bit's\\s+(own|ability|impact|effect|purpose|value|role|focus|goal|design|name|\\w+(?:tion|ment|ness|ity))\\b", 'gi', (m) => [`its ${m[1]}`]),
   },
   {
     id: 'their-there-theyre',
     type: 'grammar',
     message: 'Check: "there" (place), "their" (possessive), "they\'re" (they are)',
-    check: (text) => {
-      // Flag "there" followed by possessive-like words
-      return reSearch(text, '\\bthere\\s+(car|house|home|children|work|school|team|family|parents)', 'gi', (m) => [`their ${m[1]}`]);
-    },
+    check: (text) =>
+      reSearch(text, '\\bthere\\s+(car|house|home|children|work|school|team|family|parents)', 'gi', (m) => [`their ${m[1]}`]),
   },
   {
     id: 'your-youre',
     type: 'grammar',
     message: 'Check: "your" (possessive) vs "you\'re" (you are)',
-    check: (text) => {
-      return reSearch(text, "\\byour\\s+(welcome|right|wrong|correct|sure|the\\s+best|amazing|wonderful|great)", 'gi', (m) => [`you're ${m[1]}`]);
-    },
+    check: (text) =>
+      reSearch(text, "\\byour\\s+(welcome|right|wrong|correct|sure|the\\s+best|amazing|wonderful|great)", 'gi', (m) => [`you're ${m[1]}`]),
   },
 ];
+
+const VERY_INTENSIFIERS: Record<string, string> = {
+  good: 'excellent', bad: 'terrible', big: 'huge', small: 'tiny',
+  fast: 'rapid', slow: 'sluggish', happy: 'delighted', sad: 'heartbroken',
+  important: 'crucial', easy: 'effortless', hard: 'challenging', smart: 'brilliant',
+  tired: 'exhausted', clear: 'crystal clear', useful: 'invaluable', strong: 'powerful',
+  weak: 'fragile', hot: 'scorching', cold: 'freezing', old: 'ancient',
+};
+
+const WORDY_REPLACEMENTS: Array<[string, string[]]> = [
+  ['in order to', ['to']],
+  ['due to the fact that', ['because', 'since']],
+  ['at this point in time', ['now', 'currently']],
+  ['at the present time', ['now', 'currently']],
+  ['a large number of', ['many', 'several']],
+  ['a number of', ['several', 'some']],
+  ['in the event that', ['if']],
+  ['with regard to', ['about', 'regarding']],
+  ['in relation to', ['about', 'regarding']],
+  ['make use of', ['use']],
+  ['for the purpose of', ['for', 'to']],
+  ['prior to', ['before']],
+  ['subsequent to', ['after']],
+  ['take into account', ['consider']],
+  ['in conjunction with', ['with']],
+  ['on the basis of', ['based on']],
+  ['it is worth noting that', ['notably']],
+  ['as a matter of fact', ['in fact']],
+];
+
+const REPEAT_STOPWORDS = new Set([
+  'about', 'after', 'again', 'being', 'between', 'could', 'every', 'first', 'other',
+  'should', 'their', 'there', 'these', 'those', 'through', 'under', 'where', 'which',
+  'while', 'would', 'είναι', 'αυτός', 'αυτή', 'αυτό', 'αυτοί', 'αυτές', 'αυτά',
+  'μπορεί', 'μπορούν', 'πρέπει', 'επίσης', 'καθώς', 'όμως', 'γιατί', 'επειδή', 'πολύ',
+  'πολλές', 'πολλοί', 'πολλά', 'μόνο', 'κάθε', 'μετά', 'πριν', 'κατά', 'μέσα', 'πάνω',
+]);
 
 export const styleRules: CheckerRule[] = [
   {
     id: 'long-sentence',
     type: 'style',
-    message: 'Very long sentence (>40 words) — consider splitting it',
+    message: 'Long sentence (>32 words) — consider splitting for clarity',
     check: (text) => {
       const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
       const regex = /[^\n.!?]+[.!?]*/g;
       let m: RegExpExecArray | null;
       while ((m = regex.exec(text)) !== null) {
-        const wordCount = m[0].trim().split(/\s+/).filter(Boolean).length;
-        if (wordCount > 40) {
-          results.push({ start: m.index, end: m.index + m[0].length, suggestions: [] });
+        const trimmed = m[0].trim();
+        const words = trimmed.split(/\s+/).filter(Boolean);
+        if (words.length > 32) {
+          // Mark the opening 3 words so spelling/grammar issues later in the sentence remain visible
+          const lead = m[0].match(/^\s*\S+(?:\s+\S+){0,2}/)?.[0] || m[0].slice(0, 20);
+          results.push({ start: m.index, end: m.index + lead.length, suggestions: [] });
         }
       }
       return results;
@@ -228,25 +368,98 @@ export const styleRules: CheckerRule[] = [
   {
     id: 'overused-very',
     type: 'style',
-    message: '"Very" — try a more specific word',
-    check: (text) => wbSearch(text, 'very', 'giu', ['extremely', 'remarkably', 'highly']),
+    message: 'Style: Replace "very + adjective" with a stronger word',
+    check: (text) => {
+      const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
+      const regex = getCachedRegex('\\b(very)\\s+(\\p{L}+)\\b', 'giu');
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(text)) !== null) {
+        const adj = m[2].toLowerCase();
+        const strong = VERY_INTENSIFIERS[adj];
+        if (strong) {
+          results.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            suggestions: [matchFirstCase(m[1], strong)],
+          });
+        } else {
+          results.push({
+            start: m.index,
+            end: m.index + m[1].length,
+            suggestions: [
+              matchFirstCase(m[1], 'extremely'),
+              matchFirstCase(m[1], 'remarkably'),
+              matchFirstCase(m[1], 'highly'),
+            ],
+          });
+        }
+      }
+      return results;
+    },
   },
   {
-    id: 'weak-opening',
+    id: 'wordy-phrases',
     type: 'style',
-    message: 'Weak phrase — try a more direct phrasing',
-    check: (text) =>
-      reSearch(
-        text,
-        'I would like to|it is worth noting that|in order to|due to the fact that|at this point in time|as a matter of fact|it goes without saying',
-        'giu',
-        () => [],
-      ),
+    message: 'Wordy phrase — use a cleaner, direct alternative',
+    check: (text) => {
+      const pattern = WORDY_REPLACEMENTS.map(([p]) => p.replace(/ /g, '\\s+')).join('|');
+      return reSearch(text, `\\b(${pattern})\\b`, 'gi', (m) => {
+        const key = m[1].toLowerCase().replace(/\s+/g, ' ');
+        const repls = WORDY_REPLACEMENTS.find(([p]) => p === key)?.[1] || [];
+        return repls.map(r => matchFirstCase(m[1], r));
+      });
+    },
+  },
+  {
+    id: 'el-pleonasm',
+    type: 'style',
+    message: 'Πλεονασμός / περιφραστική έκφραση — προτιμήστε πιο λιτή διατύπωση',
+    check: (text) => {
+      const map: Array<[string, string[]]> = [
+        ['όπως για παράδειγμα', ['όπως', 'για παράδειγμα']],
+        ['όπως π.χ.', ['όπως', 'π.χ.']],
+        ['σε καθημερινή βάση', ['καθημερινά']],
+        ['σε ετήσια βάση', ['ετησίως', 'κάθε χρόνο']],
+        ['σε μηνιαία βάση', ['μηνιαίως', 'κάθε μήνα']],
+        ['σε εβδομαδιαία βάση', ['εβδομαδιαίως']],
+        ['κάνω χρήση', ['χρησιμοποιώ']],
+        ['κάνει χρήση', ['χρησιμοποιεί']],
+        ['κάνουμε χρήση', ['χρησιμοποιούμε']],
+        ['παίρνω μέρος', ['συμμετέχω']],
+        ['λαμβάνω μέρος', ['συμμετέχω']],
+        ['παίρνει μέρος', ['συμμετέχει']],
+        ['λαμβάνει μέρος', ['συμμετέχει']],
+        ['πάρα πολύ', ['ιδιαίτερα', 'εξαιρετικά']],
+      ];
+      const pattern = map.map(([p]) => p.replace(/\./g, '\\.').replace(/ /g, '\\s+')).join('|');
+      return reSearch(text, `(?<!\\p{L})(${pattern})(?!\\p{L})`, 'giu', (m) => {
+        const key = m[1].toLowerCase().replace(/\s+/g, ' ');
+        const repls = map.find(([p]) => p === key)?.[1] || [];
+        return repls.map(r => matchFirstCase(m[1], r));
+      });
+    },
+  },
+  {
+    id: 'el-filler-words',
+    type: 'style',
+    message: 'Ύφος: Λέξη πλήρωσης — ελέγξτε αν προσθέτει νόημα',
+    check: (text) => {
+      const map: Record<string, string[]> = {
+        'ουσιαστικά': ['στην πράξη', 'πραγματικά'],
+        'βασικά': ['κυρίως', 'απλώς'],
+        'κυριολεκτικά': ['πραγματικά'],
+      };
+      return wbSearch(text, 'ουσιαστικά|βασικά|κυριολεκτικά', 'giu', []).map((r) => {
+        const word = text.slice(r.start, r.end);
+        const repls = map[word.toLowerCase()] || [];
+        return { ...r, suggestions: repls.map(rep => matchFirstCase(word, rep)) };
+      });
+    },
   },
   {
     id: 'filler-words',
     type: 'style',
-    message: 'Filler word — can likely be removed without changing meaning',
+    message: 'Filler word — consider removing or replacing for sharper style',
     check: (text) =>
       wbSearch(text, 'basically|actually|literally|essentially|obviously|clearly|definitely|absolutely|completely|totally', 'giu', []),
   },
@@ -258,27 +471,43 @@ export const styleRules: CheckerRule[] = [
       wbSearch(text, 'was done|were done|was made|were made|was given|were given|was taken|were taken|is being|are being|has been|have been|had been', 'giu', []),
   },
   {
-    id: 'wordy-phrases',
-    type: 'style',
-    message: 'Wordy phrase — consider a simpler alternative',
-    check: (text) =>
-      reSearch(
-        text,
-        'a large number of|a number of|in the event that|with regard to|in relation to|make use of|give rise to|take into account|on the basis of|in conjunction with|prior to|subsequent to|at the present time|for the purpose of',
-        'giu',
-        () => [],
-      ),
-  },
-  {
     id: 'cliche-phrases',
     type: 'style',
     message: 'Cliché — consider rephrasing for originality',
     check: (text) =>
       wbSearch(text, 'at the end of the day|think outside the box|going forward|moving forward|it is what it is|low-hanging fruit|paradigm shift|synergy|leverage|best practice', 'giu', []),
   },
+  {
+    id: 'style-nearby-repetition',
+    type: 'style',
+    message: 'Repeated word nearby — consider a synonym for better flow',
+    check: (text) => {
+      const results: Array<{ start: number; end: number; suggestions: string[] }> = [];
+      const sentences = /[^\n.!?]+/g;
+      let sm: RegExpExecArray | null;
+      while ((sm = sentences.exec(text)) !== null) {
+        const sText = sm[0];
+        const sOff = sm.index;
+        const wordRe = /\p{L}{5,}/gu;
+        const seen: Array<{ norm: string; idx: number }> = [];
+        let wm: RegExpExecArray | null;
+        while ((wm = wordRe.exec(sText)) !== null) {
+          const norm = wm[0].toLowerCase().replace(/ς/g, 'σ');
+          if (REPEAT_STOPWORDS.has(norm)) continue;
+          const prev = seen.find(x => x.norm === norm && wm!.index - x.idx <= 55 && wm!.index - x.idx > wm![0].length + 2);
+          if (prev) {
+            results.push({ start: sOff + wm.index, end: sOff + wm.index + wm[0].length, suggestions: [] });
+          }
+          seen.push({ norm, idx: wm.index });
+        }
+      }
+      return results;
+    },
+  },
 ];
 
 export const ALL_RULES: CheckerRule[] = [
+  ...autocorrectRules,
   ...spellRules,
   ...grammarRules,
   ...styleRules,

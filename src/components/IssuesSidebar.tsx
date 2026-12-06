@@ -1,17 +1,18 @@
-import { useState, useMemo } from 'react';
-import type { Issue, IssueType } from '@/types';
+import { useState, useMemo, useEffect } from 'react';
+import type { AutoFixEntry, Issue, IssueType } from '@/types';
 import { ScrollArea } from '@project/components/ui/scroll-area';
 import { Button } from '@project/components/ui/button';
 import { Badge } from '@project/components/ui/badge';
-import { CheckCircle2, BookPlus, EyeOff, X, PanelRightClose, Sparkles, Brain, Zap, GraduationCap } from 'lucide-react';
+import { CheckCircle2, BookPlus, EyeOff, X, PanelRightClose, Sparkles, Brain, Zap, GraduationCap, Wand2 } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { dictionary } from '@/lib/dictionary';
 
-const ALL_TYPES: IssueType[] = ['spelling', 'grammar', 'punctuation', 'style', 'clarity', 'unverified'];
+const ALL_TYPES: IssueType[] = ['spelling', 'grammar', 'autocorrect', 'punctuation', 'style', 'clarity', 'unverified'];
 
 const TYPE_META: Record<IssueType, { label: string; short: string; colorVar: string; dot: string }> = {
   spelling:    { label: 'Spelling',    short: 'Sp', colorVar: '--hl-spelling-border',    dot: 'bg-red-500' },
-  grammar:     { label: 'Grammar',     short: 'Gr', colorVar: '--hl-grammar-border',     dot: 'bg-orange-500' },
+  grammar:     { label: 'Grammar',     short: 'Gr', colorVar: '--hl-grammar-border',     dot: 'bg-yellow-500' },
+  autocorrect: { label: 'AutoCorrect', short: 'AC', colorVar: '--hl-autocorrect-border', dot: 'bg-emerald-500' },
   punctuation: { label: 'Punctuation', short: 'Pu', colorVar: '--hl-punctuation-border', dot: 'bg-yellow-500' },
   style:       { label: 'Style',       short: 'St', colorVar: '--hl-style-border',       dot: 'bg-purple-500' },
   clarity:     { label: 'Clarity',     short: 'Cl', colorVar: '--hl-clarity-border',      dot: 'bg-blue-500' },
@@ -20,6 +21,8 @@ const TYPE_META: Record<IssueType, { label: string; short: string; colorVar: str
 
 interface Props {
   issues: Issue[];
+  autoFixes?: AutoFixEntry[];
+  onClearAutoFixes?: () => void;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onApply: (issue: Issue, suggestion: string) => void;
@@ -28,6 +31,7 @@ interface Props {
   onAddToDictionary: (word: string) => void;
   onBulkAddToDictionary: () => void;
   onBulkFix: () => void;
+  onBulkAutoCorrect?: () => void;
   onLearnAll: () => void;
   onCollapse: () => void;
 }
@@ -118,9 +122,24 @@ const WRITING_TIPS = [
   'Read your text aloud — errors stand out easily.',
 ];
 
-export default function IssuesSidebar({ issues, selectedId, onSelect, onApply, onIgnore, onIgnoreAll, onAddToDictionary, onBulkAddToDictionary, onBulkFix, onLearnAll, onCollapse }: Props) {
+export default function IssuesSidebar({
+  issues, autoFixes = [], onClearAutoFixes, selectedId, onSelect, onApply,
+  onIgnore, onIgnoreAll, onAddToDictionary, onBulkAddToDictionary, onBulkFix, onBulkAutoCorrect, onLearnAll, onCollapse,
+}: Props) {
   const [filter, setFilter] = useState<Set<IssueType>>(new Set(ALL_TYPES));
+  const [, setDictTick] = useState(0);
+  useEffect(() => dictionary.subscribe(() => setDictTick(t => t + 1)), []);
+
   const fixableCount = useMemo(() => issues.filter(i => i.suggestions.length > 0).length, [issues]);
+  const autocorrectCount = useMemo(() => issues.filter(i => i.type === 'autocorrect' && i.suggestions.length > 0).length, [issues]);
+  const learnableCount = useMemo(
+    () => issues.filter(i =>
+      (i.type === 'spelling' || i.type === 'unverified') &&
+      i.suggestions.length > 0 &&
+      i.word && !/\s/.test(i.word) && !/\s/.test(i.suggestions[0]) && /\p{L}/u.test(i.suggestions[0])
+    ).length,
+    [issues],
+  );
   const spellingWords = useMemo(() => new Set(issues.filter(i => i.type === 'spelling').map(i => i.word)), [issues]);
 
   const filtered = useMemo(() => issues.filter(i => filter.has(i.type)), [issues, filter]);
@@ -188,6 +207,35 @@ export default function IssuesSidebar({ issues, selectedId, onSelect, onApply, o
 
       {/* Issue list — flat, no groups, just cards */}
       <ScrollArea className="flex-1">
+        {autoFixes.length > 0 && (
+          <div className="mx-2 mt-2 rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-2.5">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <Wand2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                Auto-Corrected ({autoFixes.length})
+              </span>
+              {onClearAutoFixes && (
+                <button
+                  onClick={onClearAutoFixes}
+                  title="Clear auto-correct log"
+                  className="ml-auto text-emerald-700/60 hover:text-emerald-800 dark:text-emerald-300/60 dark:hover:text-emerald-200 p-0.5 rounded"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+              {autoFixes.map(fix => (
+                <div key={fix.id} className="flex items-center gap-1.5 text-[11px] leading-tight">
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-semibold shrink-0">
+                    {fix.original} → {fix.replacement}
+                  </span>
+                  <span className="text-muted-foreground truncate">{fix.reason}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {issues.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center px-4">
             <CheckCircle2 className="h-12 w-12 mb-3 text-emerald-500/20" />
@@ -242,6 +290,18 @@ export default function IssuesSidebar({ issues, selectedId, onSelect, onApply, o
       {/* Footer — smart bulk actions */}
       {issues.length > 0 && (
         <div className="p-2 border-t border-border space-y-1.5 shrink-0">
+          {autocorrectCount > 0 && onBulkAutoCorrect && (
+            <Button
+              size="sm"
+              className="w-full h-8 text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+              onClick={onBulkAutoCorrect}
+            >
+              <Wand2 className="h-3.5 w-3.5" /> Auto-Correct
+              <Badge variant="secondary" className="bg-white/20 text-white text-[10px] px-1.5">
+                {autocorrectCount}
+              </Badge>
+            </Button>
+          )}
           {fixableCount > 0 && (
             <Button className="w-full h-9 text-xs font-bold gap-2 shadow-sm" onClick={onBulkFix}>
               <Sparkles className="h-3.5 w-3.5" /> Fix All + Learn
@@ -250,17 +310,17 @@ export default function IssuesSidebar({ issues, selectedId, onSelect, onApply, o
               </Badge>
             </Button>
           )}
-          {fixableCount > 0 && (
+          {learnableCount > 0 && (
             <Button
               variant="outline"
               size="sm"
               className="w-full h-8 text-[11px] font-semibold gap-1.5 border-emerald-500/40 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300"
               onClick={onLearnAll}
-              title="Learn all corrections without changing the text"
+              title="Learn all word corrections without changing the text"
             >
               <GraduationCap className="h-3.5 w-3.5" /> Learn All
               <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] px-1.5">
-                {fixableCount}
+                {learnableCount}
               </Badge>
             </Button>
           )}

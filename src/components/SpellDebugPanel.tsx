@@ -25,6 +25,7 @@ export default function SpellDebugPanel() {
   const [expanded, setExpanded] = useState(false);
   const [logs, setLogs] = useState<SpellDebugLog[]>([]);
   const [copied, setCopied] = useState(false);
+  const [, setDictTick] = useState(0);
 
   const refresh = useCallback(() => {
     setLogs(getDebugLogs());
@@ -32,7 +33,9 @@ export default function SpellDebugPanel() {
 
   useEffect(() => {
     refresh();
-    return subscribeDebug(refresh);
+    const unsubDebug = subscribeDebug(refresh);
+    const unsubDict = dictionary.subscribe(() => setDictTick(t => t + 1));
+    return () => { unsubDebug(); unsubDict(); };
   }, [refresh]);
 
   const handleCopy = () => {

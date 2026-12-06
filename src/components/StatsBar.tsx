@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import type { Issue } from '@/types';
 import { CloudOff, CheckCircle2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@project/components/ui/tooltip';
 
 interface Props {
   text: string; issues: Issue[];
+  autoFixCount?: number;
   savedAt: Date | null; isDirty: boolean;
 }
 
@@ -25,18 +26,28 @@ function elapsed(date: Date) {
   return `πριν ${Math.floor(s / 60)}λ`;
 }
 
-export default function StatsBar({ text, issues, savedAt, isDirty }: Props) {
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+export default function StatsBar({ text, issues, autoFixCount = 0, savedAt, isDirty }: Props) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!savedAt || isDirty) return;
+    const id = setInterval(() => setTick(t => t + 1), 30000);
+    return () => clearInterval(id);
+  }, [savedAt, isDirty]);
+
+  const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
   const chars = text.length;
   const readMin = Math.max(1, Math.ceil(words / 200));
   const rdbl = useMemo(() => readability(text), [text]);
 
-  const spelling    = issues.filter(i => i.type === 'spelling').length;
-  const grammar     = issues.filter(i => i.type === 'grammar').length;
-  const style       = issues.filter(i => i.type === 'style').length;
-  const clarity     = issues.filter(i => i.type === 'clarity').length;
-  const punctuation = issues.filter(i => i.type === 'punctuation').length;
-  const unverified  = issues.filter(i => i.type === 'unverified').length;
+  const counts = useMemo(() => {
+    const c = { spelling: 0, grammar: 0, style: 0, clarity: 0, punctuation: 0, autocorrect: 0, unverified: 0 };
+    for (const issue of issues) {
+      if (issue.type in c) c[issue.type]++;
+    }
+    return c;
+  }, [issues]);
+
+  const { spelling, grammar, style, clarity, punctuation, autocorrect, unverified } = counts;
 
   return (
     <TooltipProvider>
@@ -83,6 +94,8 @@ export default function StatsBar({ text, issues, savedAt, isDirty }: Props) {
       {/* Issue counts */}
       {spelling    > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-spelling-border))' }}>{spelling} spell</span>}
       {grammar     > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-grammar-border))' }}>{grammar} gram</span>}
+      {autocorrect > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-autocorrect-border))' }}>{autocorrect} auto</span>}
+      {autoFixCount > 0 && <span className="font-semibold text-emerald-600 dark:text-emerald-400">✓ {autoFixCount} fixed</span>}
       {punctuation > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-punctuation-border))' }}>{punctuation} punct</span>}
       {style       > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-style-border))' }}>{style} style</span>}
       {clarity     > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-clarity-border))' }}>{clarity} clarity</span>}

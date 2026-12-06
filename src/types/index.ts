@@ -1,4 +1,4 @@
-export type IssueType = 'spelling' | 'grammar' | 'style' | 'clarity' | 'punctuation' | 'unverified';
+export type IssueType = 'spelling' | 'grammar' | 'style' | 'clarity' | 'punctuation' | 'autocorrect' | 'unverified';
 export type IssueStatus = 'active' | 'ignored' | 'fixed' | 'stale';
 
 export interface Issue {
@@ -13,6 +13,16 @@ export interface Issue {
   ruleId: string;
   status: IssueStatus;
   word: string;
+}
+
+export interface AutoFixEntry {
+  id: string;
+  original: string;
+  replacement: string;
+  reason: string;
+  start: number;
+  end: number;
+  ts: number;
 }
 
 export const LANGUAGES: Record<string, string> = {

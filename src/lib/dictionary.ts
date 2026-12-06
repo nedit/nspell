@@ -17,6 +17,7 @@ class LocalDictionary {
   private corrections: CorrectionMap;
   private wordFreq: Map<string, number>;
   private verified: Map<string, VerifiedEntry>; // word → { lang, timestamp }
+  private listeners = new Set<() => void>();
 
   constructor() {
     this.words = new Set(this.load(WORDS_KEY));
@@ -25,6 +26,21 @@ class LocalDictionary {
     this.wordFreq = new Map(Object.entries(this.loadJSON(FREQ_KEY, {})));
     const rawVerified: Record<string, VerifiedEntry> = this.loadJSON(VERIFIED_KEY, {});
     this.verified = new Map(Object.entries(rawVerified));
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  }
+
+  private notify() {
+    for (const fn of this.listeners) fn();
+  }
+
+  private normVariants(word: string): [string, string] {
+    const base = word.normalize('NFC').toLowerCase().trim();
+    const sigma = base.replace(/ς/g, 'σ');
+    return [base, sigma];
   }
 
   private load(key: string): string[] {
@@ -57,23 +73,39 @@ class LocalDictionary {
 
   // ── Core word ops ──
 
-  hasWord(word: string) { return this.words.has(word.toLowerCase()); }
+  hasWord(word: string) {
+    const [base, sigma] = this.normVariants(word);
+    if (!base) return false;
+    return this.words.has(base) || this.words.has(sigma) || this.words.has(sigma.replace(/σ$/, 'ς'));
+  }
 
   addWord(word: string) {
-    const lower = word.toLowerCase().trim();
+    const lower = word.normalize('NFC').toLowerCase().trim();
     if (!lower) return;
     this.words.add(lower);
     this.save(WORDS_KEY, this.words);
+    this.notify();
   }
 
   removeWord(word: string) {
-    this.words.delete(word.toLowerCase());
+    const [base, sigma] = this.normVariants(word);
+    this.words.delete(base);
+    this.words.delete(sigma);
+    this.words.delete(sigma.replace(/σ$/, 'ς'));
     this.save(WORDS_KEY, this.words);
+    this.notify();
   }
 
   addWords(wordList: string[]) {
-    wordList.forEach(w => { const l = w.toLowerCase().trim(); if (l) this.words.add(l); });
-    this.save(WORDS_KEY, this.words);
+    let added = false;
+    wordList.forEach(w => {
+      const l = w.normalize('NFC').toLowerCase().trim();
+      if (l) { this.words.add(l); added = true; }
+    });
+    if (added) {
+      this.save(WORDS_KEY, this.words);
+      this.notify();
+    }
   }
 
   // ── Ignored rules ──
@@ -83,24 +115,27 @@ class LocalDictionary {
   ignoreRule(ruleId: string) {
     this.ignoredRules.add(ruleId);
     this.save(RULES_KEY, this.ignoredRules);
+    this.notify();
   }
 
   unignoreRule(ruleId: string) {
     this.ignoredRules.delete(ruleId);
     this.save(RULES_KEY, this.ignoredRules);
+    this.notify();
   }
 
   // ── API-verified words ──
 
   /** Check if a word was previously verified OK by the API */
   isVerified(word: string): boolean {
-    const lower = word.toLowerCase();
-    const entry = this.verified.get(lower);
+    const [base, sigma] = this.normVariants(word);
+    const key = this.verified.has(base) ? base : this.verified.has(sigma) ? sigma : sigma.replace(/σ$/, 'ς');
+    const entry = this.verified.get(key);
     if (!entry) return false;
     // Expire after 30 days — remove expired entry so it can be re-checked
     const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
     if ((Date.now() - entry.ts) >= THIRTY_DAYS) {
-      this.verified.delete(lower);
+      this.verified.delete(key);
       this.saveVerified();
       return false;
     }
@@ -109,45 +144,56 @@ class LocalDictionary {
 
   /** Mark a word as verified by the API */
   markVerified(word: string, lang: string) {
-    this.verified.set(word.toLowerCase(), { lang, ts: Date.now() });
+    this.verified.set(word.normalize('NFC').toLowerCase().trim(), { lang, ts: Date.now() });
     this.saveVerified();
+    this.notify();
   }
 
   /** Bulk-mark verified */
   markVerifiedBatch(words: Array<{ word: string; lang: string }>) {
+    if (words.length === 0) return;
     const now = Date.now();
     for (const { word, lang } of words) {
-      this.verified.set(word.toLowerCase(), { lang, ts: now });
+      this.verified.set(word.normalize('NFC').toLowerCase().trim(), { lang, ts: now });
     }
     this.saveVerified();
+    this.notify();
   }
 
   // ── Auto-Learn: record a correction (wrong → right) ──
 
   learnCorrection(wrongWord: string, correctWord: string, lang?: string) {
-    const wl = wrongWord.toLowerCase().trim();
-    const cl = correctWord.toLowerCase().trim();
+    const wl = wrongWord.normalize('NFC').toLowerCase().trim();
+    const cl = correctWord.normalize('NFC').toLowerCase().trim();
     if (!wl || !cl || wl === cl) return;
 
     this.corrections[wl] = cl;
+    this.corrections[wl.replace(/ς/g, 'σ')] = cl;
     this.saveCorrections();
-    this.addWord(cl);
-    this.bumpFreq(cl);
+    this.words.add(cl);
+    this.save(WORDS_KEY, this.words);
+    this.wordFreq.set(cl, (this.wordFreq.get(cl) || 0) + 1);
+    this.saveFreq();
 
     // Also mark the correct word as verified if lang provided
-    if (lang) this.markVerified(cl, lang);
+    if (lang) {
+      this.verified.set(cl, { lang, ts: Date.now() });
+      this.saveVerified();
+    }
+    this.notify();
   }
 
   /** Bulk learn: array of {wrong, correct} pairs */
   learnCorrections(pairs: Array<{ wrong: string; correct: string; lang?: string }>) {
     let changed = false;
     for (const { wrong, correct, lang } of pairs) {
-      const wl = wrong.toLowerCase().trim();
-      const cl = correct.toLowerCase().trim();
+      const wl = wrong.normalize('NFC').toLowerCase().trim();
+      const cl = correct.normalize('NFC').toLowerCase().trim();
       if (!wl || !cl || wl === cl) continue;
       this.corrections[wl] = cl;
+      this.corrections[wl.replace(/ς/g, 'σ')] = cl;
       this.words.add(cl);
-      this.bumpFreq(cl);
+      this.wordFreq.set(cl, (this.wordFreq.get(cl) || 0) + 1);
       if (lang) this.verified.set(cl, { lang, ts: Date.now() });
       changed = true;
     }
@@ -156,12 +202,14 @@ class LocalDictionary {
       this.save(WORDS_KEY, this.words);
       this.saveFreq();
       this.saveVerified();
+      this.notify();
     }
   }
 
   /** Get a previously learned correction for a word, if any */
   getCorrection(word: string): string | null {
-    return this.corrections[word.toLowerCase()] || null;
+    const [base, sigma] = this.normVariants(word);
+    return this.corrections[base] || this.corrections[sigma] || this.corrections[sigma.replace(/σ$/, 'ς')] || null;
   }
 
   /** Get all learned corrections */
@@ -171,13 +219,15 @@ class LocalDictionary {
   // ── Word frequency (used to rank suggestions) ──
 
   bumpFreq(word: string) {
-    const lower = word.toLowerCase();
+    const lower = word.normalize('NFC').toLowerCase().trim();
+    if (!lower) return;
     this.wordFreq.set(lower, (this.wordFreq.get(lower) || 0) + 1);
     this.saveFreq();
   }
 
   getFreq(word: string): number {
-    return this.wordFreq.get(word.toLowerCase()) || 0;
+    const [base, sigma] = this.normVariants(word);
+    return this.wordFreq.get(base) || this.wordFreq.get(sigma) || this.wordFreq.get(sigma.replace(/σ$/, 'ς')) || 0;
   }
 
   /** Get top N most frequently used words (for paraphrase preference) */
@@ -210,6 +260,7 @@ class LocalDictionary {
     localStorage.removeItem(WORDS_KEY); localStorage.removeItem(RULES_KEY);
     localStorage.removeItem(CORRECTIONS_KEY); localStorage.removeItem(FREQ_KEY);
     localStorage.removeItem(VERIFIED_KEY);
+    this.notify();
   }
 
   // ── Export / Import ──
@@ -232,7 +283,7 @@ class LocalDictionary {
     if (!Array.isArray(wordList)) throw new Error('Invalid dictionary format');
     const before = this.words.size;
     wordList.forEach(w => {
-      if (typeof w === 'string' && w.trim()) this.words.add(w.toLowerCase().trim());
+      if (typeof w === 'string' && w.trim()) this.words.add(w.normalize('NFC').toLowerCase().trim());
     });
     if (data.ignoredRules && Array.isArray(data.ignoredRules)) {
       data.ignoredRules.forEach((r: string) => this.ignoredRules.add(r));
@@ -255,6 +306,7 @@ class LocalDictionary {
       this.saveVerified();
     }
     this.save(WORDS_KEY, this.words);
+    this.notify();
     return { added: this.words.size - before, total: this.words.size };
   }
 
@@ -266,7 +318,7 @@ class LocalDictionary {
     a.href = url;
     a.download = `nspell-dictionary-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // ── Backup / Restore ──

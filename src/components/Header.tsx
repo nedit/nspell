@@ -1,10 +1,10 @@
-import { Sparkles, ShieldCheck, WifiOff, PanelLeftClose, PanelLeftOpen, Focus, ArrowLeft, SpellCheck, BookType, Palette } from 'lucide-react';
+import { Sparkles, ShieldCheck, WifiOff, PanelLeftClose, PanelLeftOpen, Focus, ArrowLeft, SpellCheck, BookType, Palette, Wand2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@project/components/ui/tooltip';
 import ThemeToggle from './ThemeToggle';
 import { cn } from '@project/components/lib/utils';
 
-type CategoryToggles = { spelling: boolean; grammar: boolean; style: boolean };
+type CategoryToggles = { spelling: boolean; grammar: boolean; style: boolean; autocorrect: boolean };
 
 interface Props {
   issueCount: number;
@@ -101,10 +101,11 @@ export default function Header({
         {!focusMode && (
           <div className="hidden md:flex items-center gap-3 bg-muted/40 rounded-full px-3 py-1">
             {([
-              { key: 'spelling' as const, label: 'spelling', icon: SpellCheck, color: 'hsl(var(--hl-spelling-border))' },
-              { key: 'grammar' as const, label: 'grammar', icon: BookType, color: 'hsl(var(--hl-grammar-border))' },
-              { key: 'style' as const, label: 'style', icon: Palette, color: 'hsl(var(--hl-style-border))' },
-            ]).map(({ key, label, color }) => (
+              { key: 'spelling' as const, label: 'spelling', icon: SpellCheck, color: 'hsl(var(--hl-spelling-border))', trackClass: 'bg-primary' },
+              { key: 'grammar' as const, label: 'grammar', icon: BookType, color: 'hsl(var(--hl-grammar-border))', trackClass: 'bg-primary' },
+              { key: 'style' as const, label: 'style', icon: Palette, color: 'hsl(var(--hl-style-border))', trackClass: 'bg-primary' },
+              { key: 'autocorrect' as const, label: 'autocorrect', icon: Wand2, color: 'hsl(var(--hl-autocorrect-border))', trackClass: 'bg-emerald-500' },
+            ]).map(({ key, label, color, trackClass }) => (
               <Tooltip key={key}>
                 <TooltipTrigger asChild>
                   <button
@@ -116,7 +117,7 @@ export default function Header({
                     <div
                       className={cn(
                         'relative w-8 h-[18px] rounded-full transition-colors duration-200 cursor-pointer',
-                        categoryToggles?.[key] ? 'bg-primary' : 'bg-muted-foreground/25'
+                        categoryToggles?.[key] ? trackClass : 'bg-muted-foreground/25'
                       )}
                     >
                       <div
@@ -129,7 +130,9 @@ export default function Header({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  {categoryToggles?.[key] ? `Disable ${label} checking` : `Enable ${label} checking`}
+                  {key === 'autocorrect'
+                    ? (categoryToggles?.[key] ? 'Disable smart auto-correct (green highlights)' : 'Enable smart auto-correct (capitalization, spacing, typos)')
+                    : (categoryToggles?.[key] ? `Disable ${label} checking` : `Enable ${label} checking`)}
                 </TooltipContent>
               </Tooltip>
             ))}

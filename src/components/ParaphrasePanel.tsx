@@ -53,7 +53,10 @@ export default function ParaphrasePanel({ text, initialSelection, onReplaceRange
   const [keyDraft, setKeyDraft] = useState<string>('');
   const [showKeySecret, setShowKeySecret] = useState<boolean>(false);
   const [savingKey, setSavingKey] = useState<boolean>(false);
-  const [selectedModel, setSelectedModel] = useState<string>(() => localStorage.getItem('gragazin-gemini-model') || 'gemini-2.5-flash');
+  const [selectedModel, setSelectedModel] = useState<string>(() => {
+    const saved = localStorage.getItem('gragazin-gemini-model');
+    return !saved || saved === 'gemini-1.5-flash' ? 'gemini-2.5-flash' : saved;
+  });
   const [customInstruction, setCustomInstruction] = useState<string>('');
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
 
@@ -85,6 +88,9 @@ export default function ParaphrasePanel({ text, initialSelection, onReplaceRange
       setShowKeyInput(true);
     }
   }, [engine]);
+
+  // Abort in-flight AI request on unmount
+  useEffect(() => () => { abortControllerRef.current?.abort(); }, []);
 
   const inputText = scope === 'selection' && selection ? selection.text : text;
   const hasValidSelection = scope === 'selection' && selection && selection.text.length > 0;
@@ -138,16 +144,20 @@ export default function ParaphrasePanel({ text, initialSelection, onReplaceRange
   };
 
   const handleGenerate = useCallback(async () => {
+    let activeSel = selection;
+    let activeScope = scope;
     if (scope === 'selection') {
       const freshSel = getEditorSelection();
       if (freshSel) {
+        activeSel = freshSel;
         setSelection(freshSel);
       } else if (!selection) {
+        activeScope = 'document';
         setScope('document');
       }
     }
 
-    const targetText = scope === 'selection' && selection ? selection.text : text;
+    const targetText = activeScope === 'selection' && activeSel ? activeSel.text : text;
     if (!targetText.trim()) {
       toast.error('Δεν υπάρχει κείμενο για παράφραση');
       return;
@@ -410,8 +420,8 @@ export default function ParaphrasePanel({ text, initialSelection, onReplaceRange
                     className="text-[11px] bg-muted/40 border border-border rounded-md px-2 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   >
                     <option value="gemini-2.5-flash">Gemini 2.5 Flash (Προτεινόμενο)</option>
+                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Γρήγορο)</option>
                     <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-                    <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
                     <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
                   </select>
                 </div>

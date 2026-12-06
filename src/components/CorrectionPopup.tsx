@@ -23,6 +23,7 @@ const TYPE_META = {
   style:        { label: 'Style',        cls: 'badge-style' },
   clarity:      { label: 'Clarity',      cls: 'badge-clarity' },
   punctuation:  { label: 'Punctuation',  cls: 'badge-punctuation' },
+  autocorrect:  { label: 'AutoCorrect',  cls: 'badge-autocorrect' },
   unverified:   { label: 'Unverified',   cls: 'badge-unverified' },
 };
 

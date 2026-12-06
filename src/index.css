@@ -62,9 +62,9 @@
     --hl-spelling-text:   0  65% 30%;
     --hl-spelling-border: 0  72% 50%;
 
-    --hl-grammar-bg:     28 100% 95%;
-    --hl-grammar-text:   28  80% 30%;
-    --hl-grammar-border: 28  88% 48%;
+    --hl-grammar-bg:     52 96% 87%;
+    --hl-grammar-text:   44 85% 24%;
+    --hl-grammar-border: 47 94% 44%;
 
     --hl-style-bg:     268 68% 96%;
     --hl-style-text:   268 52% 32%;
@@ -77,6 +77,10 @@
     --hl-punctuation-bg:     45 90% 95%;
     --hl-punctuation-text:   40 70% 28%;
     --hl-punctuation-border: 40 85% 48%;
+
+    --hl-autocorrect-bg:     142 72% 92%;
+    --hl-autocorrect-text:   142 68% 24%;
+    --hl-autocorrect-border: 142 71% 42%;
 
     --hl-unverified-bg:     48 80% 95%;
     --hl-unverified-text:   45 50% 32%;
@@ -115,9 +119,9 @@
     --hl-spelling-text:   0  80% 78%;
     --hl-spelling-border: 0  68% 54%;
 
-    --hl-grammar-bg:     28  50% 16%;
-    --hl-grammar-text:   28  80% 78%;
-    --hl-grammar-border: 28  78% 54%;
+    --hl-grammar-bg:     50 58% 18%;
+    --hl-grammar-text:   50 92% 76%;
+    --hl-grammar-border: 48 90% 50%;
 
     --hl-style-bg:     268 42% 16%;
     --hl-style-text:   268 68% 78%;
@@ -130,6 +134,10 @@
     --hl-punctuation-bg:     40 42% 16%;
     --hl-punctuation-text:   40 68% 78%;
     --hl-punctuation-border: 40 68% 54%;
+
+    --hl-autocorrect-bg:     142 48% 16%;
+    --hl-autocorrect-text:   142 70% 74%;
+    --hl-autocorrect-border: 142 68% 48%;
 
     --hl-unverified-bg:     48 35% 16%;
     --hl-unverified-text:   45 60% 78%;
@@ -152,12 +160,15 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  /* ✨ Premium editorial serif font */
+  /* ✨ Premium editorial serif font — exact metric parity between overlay & textarea */
   font-family: var(--font-editor);
   font-size: 1.05rem;
+  font-weight: 400;
   line-height: 1.95;
   letter-spacing: 0.01em;
-  font-feature-settings: "liga" 1, "kern" 1;
+  font-kerning: normal;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "kern" 1;
   padding: 2rem 2.5rem;
   white-space: pre-wrap;
   word-break: break-word;
@@ -167,17 +178,23 @@
   outline: none;
   resize: none;
   box-sizing: border-box;
+  scrollbar-gutter: stable;
 }
 
-/* Overlay — visual layer, no pointer interaction */
+/* Overlay — visual layer, identical scroll geometry, no pointer interaction */
 .editor-overlay {
   color: hsl(var(--foreground));
   background: hsl(var(--card));
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   pointer-events: none;
   user-select: none;
   z-index: 1;
 }
+
+.editor-overlay::-webkit-scrollbar { width: 5px; }
+.editor-overlay::-webkit-scrollbar-track { background: transparent; }
+.editor-overlay::-webkit-scrollbar-thumb { background: transparent; }
 
 /* Textarea — transparent text, visible caret */
 .editor-textarea {
@@ -209,12 +226,13 @@
 }
 .editor-textarea::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.4); }
 
-/* ─── Highlight marks ─── */
+/* ─── Highlight marks (NEVER change font-weight, padding-x, or letter-spacing — keeps caret 100% aligned) ─── */
 
-.hl-spelling, .hl-grammar, .hl-style {
+.hl-spelling, .hl-grammar, .hl-style, .hl-clarity, .hl-punctuation, .hl-autocorrect, .hl-unverified, .hl-autofixed {
   border-radius: 2px;
-  font-weight: 700;
-  padding: 0 1px;
+  font-weight: inherit;
+  padding: 0;
+  margin: 0;
   transition: filter 0.1s ease;
 }
 
@@ -248,6 +266,18 @@
   border-bottom: 2.5px solid hsl(var(--hl-punctuation-border));
 }
 
+.hl-autocorrect {
+  background: hsl(var(--hl-autocorrect-bg));
+  color: hsl(var(--hl-autocorrect-text));
+  border-bottom: 2.5px solid hsl(var(--hl-autocorrect-border));
+}
+
+.hl-autofixed {
+  background: hsl(var(--hl-autocorrect-bg));
+  color: hsl(var(--hl-autocorrect-text));
+  box-shadow: 0 0 0 1px hsl(var(--hl-autocorrect-border) / 0.45);
+}
+
 .hl-unverified {
   background: hsl(var(--hl-unverified-bg));
   color: hsl(var(--hl-unverified-text));
@@ -257,8 +287,7 @@
 
 .hl-selected {
   filter: brightness(0.82) saturate(1.6);
-  outline: 1.5px solid currentColor;
-  outline-offset: 1px;
+  box-shadow: 0 0 0 1.5px currentColor;
   border-radius: 3px;
 }
 
@@ -268,6 +297,7 @@
 .badge-style        { background: hsl(var(--hl-style-bg));        color: hsl(var(--hl-style-text)); }
 .badge-clarity      { background: hsl(var(--hl-clarity-bg));      color: hsl(var(--hl-clarity-text)); }
 .badge-punctuation  { background: hsl(var(--hl-punctuation-bg));  color: hsl(var(--hl-punctuation-text)); }
+.badge-autocorrect  { background: hsl(var(--hl-autocorrect-bg));  color: hsl(var(--hl-autocorrect-text)); }
 .badge-unverified   { background: hsl(var(--hl-unverified-bg));   color: hsl(var(--hl-unverified-text)); }
 
 /* ─── Popup animation ─── */
@@ -296,3 +326,19 @@
 
 /* ─── Smooth panel transitions ─── */
 .panel-transition { transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
+
+/* ─── Slow orange flash for Manual Spell Check / Auto Spell OFF ─── */
+@keyframes slow-orange-flash {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.35);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(249, 115, 22, 0);
+    opacity: 0.72;
+  }
+}
+
+.spell-manual-flash {
+  animation: slow-orange-flash 2.6s ease-in-out infinite;
+}

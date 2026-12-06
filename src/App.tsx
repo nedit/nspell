@@ -17,27 +17,29 @@ import { translateText } from '@/lib/translation';
 import { clearCache } from '@/lib/languagetool';
 import { applyReplacementCase } from '@/lib/spellcheck';
 import { dictionary } from '@/lib/dictionary';
-import type { Issue } from '@/types';
+import type { AutoFixEntry, Issue } from '@/types';
 import { toast } from 'sonner';
 import { prefetchGreekInBackground } from '@/lib/dict-el';
 import { prefetchEnglishInBackground } from '@/lib/dict-en';
 
-type CategoryToggles = { spelling: boolean; grammar: boolean; style: boolean };
+type CategoryToggles = { spelling: boolean; grammar: boolean; style: boolean; autocorrect: boolean };
 
 const TOGGLES_KEY = 'gragazin-category-toggles';
+const AUTO_SPELL_KEY = 'gragazin-auto-spell';
 
 function loadToggles(): CategoryToggles {
   try {
     const raw = localStorage.getItem(TOGGLES_KEY);
-    if (raw) return { spelling: true, grammar: true, style: true, ...JSON.parse(raw) };
+    if (raw) return { spelling: true, grammar: true, style: true, autocorrect: true, ...JSON.parse(raw) };
   } catch {}
-  return { spelling: true, grammar: true, style: true };
+  return { spelling: true, grammar: true, style: true, autocorrect: true };
 }
 
 export default function App() {
   const { isDark, toggle: toggleTheme } = useTheme();
   const [text, setTextRaw] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [autoFixes, setAutoFixes] = useState<AutoFixEntry[]>([]);
   const [categoryToggles, setCategoryToggles] = useState<CategoryToggles>(loadToggles);
 
   const toggleCategory = useCallback((cat: keyof CategoryToggles) => {
@@ -53,6 +55,7 @@ export default function App() {
     if (i.type === 'spelling') return categoryToggles.spelling;
     if (i.type === 'grammar' || i.type === 'punctuation') return categoryToggles.grammar;
     if (i.type === 'style' || i.type === 'clarity') return categoryToggles.style;
+    if (i.type === 'autocorrect') return categoryToggles.autocorrect;
     return true;
   });
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
@@ -67,6 +70,21 @@ export default function App() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [rightView, setRightView] = useState<'issues' | 'paraphrase'>('issues');
   const [paraphraseSelection, setParaphraseSelection] = useState<{ start: number; end: number; text: string } | null>(null);
+  const [autoSpell, setAutoSpell] = useState<boolean>(() => localStorage.getItem(AUTO_SPELL_KEY) === 'true');
+
+  const toggleAutoSpell = useCallback(() => {
+    setAutoSpell(prev => {
+      const next = !prev;
+      localStorage.setItem(AUTO_SPELL_KEY, String(next));
+      toast.info(
+        next
+          ? 'Auto Spell ON — live incremental checking active'
+          : 'Auto Spell OFF — manual check mode',
+        { duration: 1800 },
+      );
+      return next;
+    });
+  }, []);
 
   const { savedAt, isDirty, loadDraft } = useAutoSave(text);
   const { commit, commitDebounced, undo, redo, canUndo, canRedo } = useHistory();
@@ -99,6 +117,10 @@ export default function App() {
   // Keyboard shortcuts: Ctrl+Z (undo), Ctrl+Y / Ctrl+Shift+Z (redo)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || (target.tagName === 'TEXTAREA' && !target.classList.contains('editor-textarea')))) {
+        return;
+      }
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && !e.shiftKey && e.key === 'z') {
         e.preventDefault();
@@ -126,7 +148,7 @@ export default function App() {
 
   const handleFileOpen = useCallback((content: string) => {
     setProgrammatic(content);
-    setIssues([]); clearCache(); setCheckKey(k => k + 1);
+    setIssues([]); setAutoFixes([]); clearCache(); setCheckKey(k => k + 1);
   }, [setProgrammatic]);
 
   const handleIgnore = useCallback((id: string) => {
@@ -142,16 +164,24 @@ export default function App() {
     setSelectedId(null);
   }, []);
 
+  const isLearnableWordPair = (issue: Issue, suggestion: string) =>
+    (issue.type === 'spelling' || issue.type === 'unverified') &&
+    Boolean(issue.word && suggestion) &&
+    !/\s/.test(issue.word) && !/\s/.test(suggestion) &&
+    /\p{L}/u.test(suggestion) &&
+    issue.word.toLowerCase() !== suggestion.toLowerCase();
+
   const handleBulkFix = useCallback(() => {
     const fixable = [...visibleIssues].filter(i => i.suggestions.length > 0).sort((a, b) => b.start - a.start);
     if (!fixable.length) { toast.info('No auto-corrections available'); return; }
     let next = text;
-    // Collect all correction pairs for auto-learning
+    // Collect clean word-level spelling corrections for auto-learning
     const corrections: Array<{ wrong: string; correct: string }> = [];
     for (const issue of fixable) {
-      next = next.slice(0, issue.start) + applyReplacementCase(issue.word, issue.suggestions[0]) + next.slice(issue.end);
-      if (issue.word && issue.suggestions[0] && issue.word.toLowerCase() !== issue.suggestions[0].toLowerCase()) {
-        corrections.push({ wrong: issue.word, correct: issue.suggestions[0] });
+      const replacement = applyReplacementCase(issue.word, issue.suggestions[0]);
+      next = next.slice(0, issue.start) + replacement + next.slice(issue.end);
+      if (isLearnableWordPair(issue, replacement)) {
+        corrections.push({ wrong: issue.word, correct: replacement });
       }
     }
     // Bulk learn all corrections + add all correction words to dictionary
@@ -170,15 +200,54 @@ export default function App() {
     toast.success(`✨ ${fixable.length} fixed · ${learnedCount} learned`);
   }, [visibleIssues, text, setProgrammatic]);
 
+  const handleBulkAutoCorrect = useCallback(() => {
+    const fixable = [...visibleIssues]
+      .filter(i => i.type === 'autocorrect' && i.suggestions.length > 0)
+      .sort((a, b) => a.start - b.start);
+    if (!fixable.length) { toast.info('No auto-corrections available'); return; }
+
+    let next = text;
+    let delta = 0;
+    const nowTs = Date.now();
+    const entries: AutoFixEntry[] = [];
+
+    for (let idx = 0; idx < fixable.length; idx++) {
+      const issue = fixable[idx];
+      const replacement = applyReplacementCase(issue.word, issue.suggestions[0]);
+      const curStart = issue.start + delta;
+      const curEnd = issue.end + delta;
+      next = next.slice(0, curStart) + replacement + next.slice(curEnd);
+      const diff = replacement.length - (issue.end - issue.start);
+      delta += diff;
+      entries.push({
+        id: `auto-${curStart}-${nowTs}-${idx}`,
+        original: issue.word || text.slice(issue.start, issue.end),
+        replacement,
+        reason: issue.shortMessage || issue.message,
+        start: curStart,
+        end: curStart + replacement.length,
+        ts: nowTs,
+      });
+    }
+
+    setProgrammatic(next);
+    setAutoFixes(prev => [...entries.reverse(), ...prev].slice(0, 12));
+    setIssues([]);
+    clearCache();
+    setCheckKey(k => k + 1);
+    toast.success(`✨ Auto-Corrected ${fixable.length} item${fixable.length !== 1 ? 's' : ''}`);
+  }, [visibleIssues, text, setProgrammatic]);
+
   const handleLearnAll = useCallback(() => {
     const fixable = visibleIssues.filter(i => i.suggestions.length > 0);
     const corrections: Array<{ wrong: string; correct: string }> = [];
     for (const issue of fixable) {
-      if (issue.word && issue.suggestions[0] && issue.word.toLowerCase() !== issue.suggestions[0].toLowerCase()) {
-        corrections.push({ wrong: issue.word, correct: issue.suggestions[0] });
+      const replacement = applyReplacementCase(issue.word, issue.suggestions[0]);
+      if (isLearnableWordPair(issue, replacement)) {
+        corrections.push({ wrong: issue.word, correct: replacement });
       }
     }
-    if (!corrections.length) { toast.info('No corrections to learn'); return; }
+    if (!corrections.length) { toast.info('No word corrections to learn'); return; }
     dictionary.learnCorrections(corrections);
     clearCache();
     toast.success(`📚 Learned ${corrections.length} correction${corrections.length !== 1 ? 's' : ''}`);
@@ -214,8 +283,10 @@ export default function App() {
     <div className="flex flex-col h-full min-h-0">
       <Toolbar
         text={text}
-        onTextChange={t => { setProgrammatic(t); setIssues([]); clearCache(); }}
+        onTextChange={t => { setProgrammatic(t); setIssues([]); setAutoFixes([]); clearCache(); }}
         onCheck={() => { clearCache(); setCheckKey(k => k + 1); }}
+        autoSpell={autoSpell}
+        onToggleAutoSpell={toggleAutoSpell}
         isLoading={isLoading} language={language}
         onLanguageChange={handleLanguageChange}
         focusMode={focusMode}
@@ -246,13 +317,22 @@ export default function App() {
       <Editor
         text={text} setText={setTyping}
         issues={visibleIssues} onIssuesChange={setIssues}
+        autoCorrectEnabled={categoryToggles.autocorrect}
+        autoFixes={autoFixes}
+        onAutoFixesChange={setAutoFixes}
         ignoredIds={ignoredIds} selectedId={selectedId}
         onSelectIssue={setSelectedId} onIgnore={handleIgnore} onIgnoreAll={handleIgnoreAll}
         language={language} isLoading={isLoading} setIsLoading={setIsLoading}
-        checkKey={checkKey} focusMode={focusMode}
+        checkKey={checkKey} autoSpell={autoSpell} focusMode={focusMode}
         onOpenTemplates={() => setTemplatesOpen(true)}
       />
-      <StatsBar text={text} issues={visibleIssues} savedAt={savedAt} isDirty={isDirty} />
+      <StatsBar
+        text={text}
+        issues={visibleIssues}
+        autoFixCount={categoryToggles.autocorrect ? autoFixes.length : 0}
+        savedAt={savedAt}
+        isDirty={isDirty}
+      />
     </div>
   );
 
@@ -276,16 +356,31 @@ export default function App() {
       onCollapse={() => { setRightView('issues'); }}
     />
   ) : (
-    <IssuesSidebar issues={visibleIssues} selectedId={selectedId}
+    <IssuesSidebar issues={visibleIssues}
+      autoFixes={categoryToggles.autocorrect ? autoFixes : []}
+      onClearAutoFixes={() => setAutoFixes([])}
+      selectedId={selectedId}
       onSelect={setSelectedId}
       onApply={(issue, rawSuggestion) => {
         const suggestion = applyReplacementCase(issue.word, rawSuggestion);
         const next = text.slice(0, issue.start) + suggestion + text.slice(issue.end);
         setProgrammatic(next);
+        if (issue.type === 'autocorrect') {
+          const nowTs = Date.now();
+          setAutoFixes(prev => [{
+            id: `sb-${issue.start}-${nowTs}`,
+            original: issue.word || text.slice(issue.start, issue.end),
+            replacement: suggestion,
+            reason: issue.shortMessage || issue.message,
+            start: issue.start,
+            end: issue.start + suggestion.length,
+            ts: nowTs,
+          }, ...prev].slice(0, 12));
+        }
         const diff = suggestion.length - (issue.end - issue.start);
-        setIssues(prev => prev.filter(i => i.id !== issue.id).map(i => i.start > issue.start ? { ...i, start: i.start + diff, end: i.end + diff } : i));
-        // Auto-learn: remember this correction for smarter future suggestions
-        if (issue.word && suggestion && issue.word.toLowerCase() !== suggestion.toLowerCase()) {
+        setIssues(prev => prev.filter(i => i.id !== issue.id).map(i => i.start > issue.start ? { ...i, start: i.start + diff, end: i.end + diff, id: `${i.ruleId}@${i.start + diff}` } : i));
+        // Auto-learn: remember clean word-level corrections for smarter future suggestions
+        if (isLearnableWordPair(issue, suggestion)) {
           dictionary.learnCorrection(issue.word, suggestion);
           clearCache();
         }
@@ -310,6 +405,7 @@ export default function App() {
         toast.success(`${spellingWords.length} words learned`);
       }}
       onBulkFix={handleBulkFix}
+      onBulkAutoCorrect={handleBulkAutoCorrect}
       onLearnAll={handleLearnAll}
       onCollapse={() => setRightCollapsed(true)} />
   );
@@ -320,7 +416,7 @@ export default function App() {
       <TemplatesDialog
         open={templatesOpen}
         onOpenChange={setTemplatesOpen}
-        onUseTemplate={content => { setProgrammatic(content); setIssues([]); clearCache(); setCheckKey(k => k + 1); }}
+        onUseTemplate={content => { setProgrammatic(content); setIssues([]); setAutoFixes([]); clearCache(); setCheckKey(k => k + 1); }}
         currentText={text}
       />
       <Header

@@ -19,6 +19,7 @@ const SPELL_LANGS = Object.entries(LANGUAGES).map(([id, label]) => ({ id, label 
 interface Props {
   text: string; onTextChange: (t: string) => void;
   onCheck: () => void; isLoading: boolean;
+  autoSpell: boolean; onToggleAutoSpell: () => void;
   language: string;
   onLanguageChange: (lang: string) => void;
   onVoiceTranscript: (t: string) => void;
@@ -40,7 +41,7 @@ function Tip({ tip, children }: { tip: string; children: React.ReactNode }) {
 }
 
 export default function Toolbar({
-  text, onTextChange, onCheck, isLoading,
+  text, onTextChange, onCheck, isLoading, autoSpell, onToggleAutoSpell,
   language, onLanguageChange, onVoiceTranscript, focusMode,
   canUndo, canRedo, onUndo, onRedo, onFileOpen, onOpenTemplates, onOpenParaphrase,
 }: Props) {
@@ -90,9 +91,40 @@ export default function Toolbar({
             </Button>
           </Tip>
           <Separator orientation="vertical" className="h-4 mx-1" />
-          {/* Spell Check in focus mode */}
-          <Tip tip="Spell Check (Ctrl+Enter)">
-            <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5 text-muted-foreground" onClick={onCheck} disabled={isLoading}>
+          {/* Auto Spell switch + Spell Check in focus mode */}
+          <Tip tip={autoSpell
+            ? 'Auto Spell ON — checks changes automatically as you type (click to switch OFF)'
+            : 'Auto Spell OFF — Manual mode (click to enable Auto Spell ON)'}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleAutoSpell}
+              className={cn(
+                'h-7 text-[11px] font-medium gap-1.5 px-2 border transition-colors',
+                autoSpell
+                  ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 border-emerald-500/40 hover:bg-emerald-500/20'
+                  : 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/40 hover:bg-orange-500/20 spell-manual-flash',
+              )}
+            >
+              <span className={cn('w-2 h-2 rounded-full', autoSpell ? 'bg-emerald-500' : 'bg-orange-500')} />
+              {autoSpell ? 'Auto Spell ON' : 'Auto Spell OFF'}
+            </Button>
+          </Tip>
+          <Tip tip={autoSpell
+            ? 'Auto Spell ON — Click to run full check now (Ctrl+Enter)'
+            : 'Click to Spell check — this is manual mode (Ctrl+Enter)'}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(
+                'h-7 text-xs gap-1.5 border transition-colors',
+                autoSpell
+                  ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/15'
+                  : 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/35 hover:bg-orange-500/20 spell-manual-flash',
+              )}
+              onClick={onCheck}
+              disabled={isLoading}
+            >
               <SpellCheck className={cn('h-3 w-3', isLoading && 'animate-pulse')} />
               {isLoading ? 'Checking…' : 'Spell Check'}
             </Button>
@@ -169,34 +201,77 @@ export default function Toolbar({
 
         <Separator orientation="vertical" className="h-4 mx-1" />
 
-        {/* ── Spell Check with Language ── */}
-        <div className="flex items-center gap-0">
-          <Tip tip="Spell Check — checks selection or entire document (Ctrl+Enter)">
-            <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5 rounded-r-none" onClick={onCheck} disabled={isLoading}>
-              <SpellCheck className={cn('h-3.5 w-3.5', isLoading && 'animate-pulse')} />
-              {isLoading ? 'Checking…' : 'Spell Check'}
+        {/* ── Auto Spell Switch + Spell Check with Language ── */}
+        <div className="flex items-center gap-1">
+          <Tip tip={autoSpell
+            ? 'Auto Spell ON — checks only changed text as you type (click to switch OFF)'
+            : 'Auto Spell OFF — Manual mode (click to enable Auto Spell ON)'}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleAutoSpell}
+              className={cn(
+                'h-7 text-[11px] font-medium gap-1.5 px-2 border transition-colors',
+                autoSpell
+                  ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 border-emerald-500/40 hover:bg-emerald-500/20'
+                  : 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/40 hover:bg-orange-500/20 spell-manual-flash',
+              )}
+            >
+              <span className={cn('w-2 h-2 rounded-full', autoSpell ? 'bg-emerald-500' : 'bg-orange-500')} />
+              {autoSpell ? 'Auto Spell ON' : 'Auto Spell OFF'}
             </Button>
           </Tip>
-          <DropdownMenu>
-            <Tip tip="Select language for spell checking">
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-7 text-xs gap-0.5 text-muted-foreground rounded-l-none px-1.5 border-l border-border/40">
-                  <span className="text-[10px]">{String(currentLangLabel).split(' ')[0]}</span>
-                  <ChevronDown className="h-2.5 w-2.5" />
-                </Button>
-              </DropdownMenuTrigger>
+
+          <div className="flex items-center gap-0">
+            <Tip tip={autoSpell
+              ? 'Auto Spell ON — Click to run full check now (Ctrl+Enter)'
+              : 'Click to Spell check — this is manual mode (Ctrl+Enter)'}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  'h-7 text-xs gap-1.5 rounded-r-none border border-r-0 transition-colors',
+                  autoSpell
+                    ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/15'
+                    : 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/35 hover:bg-orange-500/20 spell-manual-flash',
+                )}
+                onClick={onCheck}
+                disabled={isLoading}
+              >
+                <SpellCheck className={cn('h-3.5 w-3.5', isLoading && 'animate-pulse')} />
+                {isLoading ? 'Checking…' : 'Spell Check'}
+              </Button>
             </Tip>
-            <DropdownMenuContent align="start" className="min-w-[180px] max-h-[320px] overflow-y-auto">
-              <DropdownMenuLabel className="text-[10px] text-muted-foreground">Spell Check Language</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={language} onValueChange={onLanguageChange}>
-                {SPELL_LANGS.map(l => (
-                  <DropdownMenuRadioItem key={l.id} value={l.id} className="text-xs">
-                    {String(l.label)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            <DropdownMenu>
+              <Tip tip="Select language for spell checking">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-7 text-xs gap-0.5 rounded-l-none px-1.5 border transition-colors',
+                      autoSpell
+                        ? 'text-emerald-700/80 dark:text-emerald-400/80 border-emerald-500/30 hover:bg-emerald-500/15'
+                        : 'text-orange-600/80 dark:text-orange-400/80 bg-orange-500/10 border-orange-500/35 hover:bg-orange-500/20',
+                    )}
+                  >
+                    <span className="text-[10px]">{String(currentLangLabel).split(' ')[0]}</span>
+                    <ChevronDown className="h-2.5 w-2.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tip>
+              <DropdownMenuContent align="start" className="min-w-[180px] max-h-[320px] overflow-y-auto">
+                <DropdownMenuLabel className="text-[10px] text-muted-foreground">Spell Check Language</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={language} onValueChange={onLanguageChange}>
+                  {SPELL_LANGS.map(l => (
+                    <DropdownMenuRadioItem key={l.id} value={l.id} className="text-xs">
+                      {String(l.label)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
         <Tip tip="AI Paraphrase — Rewrite with AI">

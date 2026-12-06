@@ -28,10 +28,10 @@ export function useAutoSave(text: string) {
   useEffect(() => {
     if (text.trim()) {
       hadContentRef.current = true;
-      setIsDirty(true);
+      setIsDirty(prev => (prev ? prev : true));
       doSave(text);
     } else if (hadContentRef.current) {
-      setIsDirty(true);
+      setIsDirty(prev => (prev ? prev : true));
       doSave(text);
     }
   }, [text]); // eslint-disable-line
@@ -45,6 +45,7 @@ export function useAutoSave(text: string) {
   }
 
   function clearDraft() {
+    doSave.cancel();
     localStorage.removeItem(DRAFT_KEY);
     setSavedAt(null); setIsDirty(false);
   }

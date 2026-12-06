@@ -438,6 +438,10 @@ export function isKnownWord(word: string, language = 'auto'): boolean {
         if (suffix === 'ing' && base.length > 2 && (EN_GB_WORDS.has(base.slice(0, -1)) || englishDictHas(base.slice(0, -1)))) return true;
       }
     }
+    if ((norm.endsWith('ies') || norm.endsWith('ied')) && norm.length > 4) {
+      const yStem = norm.slice(0, -3) + 'y';
+      if (EN_GB_WORDS.has(yStem) || englishDictHas(yStem) || dictionary.hasWord(yStem)) return true;
+    }
   }
 
   return false;
@@ -451,14 +455,24 @@ const ABBREVIATIONS = new Set([
   'e.g', 'i.e', 'etc', 'vs', 'mr', 'mrs', 'ms', 'dr', 'st', 'no', 'fig', 'approx', 'cf', 'p', 'pp', 'vol',
 ]);
 
-export function autoCapitalizeSentences(text: string): { text: string; count: number } {
+export interface AutoCapChange {
+  start: number;
+  end: number;
+  original: string;
+  replacement: string;
+  reason: string;
+}
+
+export function autoCapitalizeSentences(text: string): { text: string; count: number; changes: AutoCapChange[] } {
   let out = text;
   let count = 0;
+  const changes: AutoCapChange[] = [];
   const re = /(^|\n|[.!?]\s+)([\s«"“'(\[]*)(\p{Ll})/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     const letterIdx = m.index + m[1].length + m[2].length;
-    if (m[1].length > 1 || /[.!?]/.test(m[1])) {
+    const isSentenceEnd = m[1].length > 1 || /[.!?]/.test(m[1]);
+    if (isSentenceEnd) {
       // Sentence-ending punctuation — check the token before it
       const before = text.slice(0, m.index + 1);
       const prev = (before.match(/(\S+)$/)?.[1] || '');
@@ -476,8 +490,15 @@ export function autoCapitalizeSentences(text: string): { text: string; count: nu
     if (up.length !== 1 || up === ch) continue; // must preserve length
     out = out.slice(0, letterIdx) + up + out.slice(letterIdx + 1);
     count++;
+    changes.push({
+      start: letterIdx,
+      end: letterIdx + 1,
+      original: ch,
+      replacement: up,
+      reason: isSentenceEnd ? 'First letter uppercase after punctuation' : 'First letter uppercase',
+    });
   }
-  return { text: out, count };
+  return { text: out, count, changes };
 }
 
 // ═══════════════════════════════════════════════════════════════

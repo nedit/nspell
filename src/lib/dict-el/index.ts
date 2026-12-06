@@ -10,13 +10,6 @@ const NAMES: Record<string, string> = {
   ν: 'nu', ξ: 'xi', ο: 'omicron', π: 'pi', ρ: 'rho', σ: 'sigma',
   τ: 'tau', υ: 'upsilon', φ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega',
 };
-const LOADERS: Record<string, () => Promise<{ default: string }>> = Object.fromEntries(
-  Object.entries(NAMES).map(([k, n]) => [k, async () => {
-    const r = await fetch(`${import.meta.env.BASE_URL}dict-el/${n}.txt`);
-    if (!r.ok) throw new Error(`Greek dictionary ${n} HTTP ${r.status}`);
-    return { default: await r.text() };
-  }]),
-);
 
 const loaded = new Map<string, {
   set: Set<string>;
@@ -31,8 +24,24 @@ export function greekBaseLetter(word: string): string {
   return (word[0] || '').normalize('NFD')[0]?.toLowerCase() || '';
 }
 
+const GREEK_ACCENT_MAP: Record<string, string> = {
+  ά: 'α', έ: 'ε', ή: 'η', ί: 'ι', ΐ: 'ι', ϊ: 'ι', ό: 'ο', ύ: 'υ', ΰ: 'υ', ϋ: 'υ', ώ: 'ω',
+};
+
 function stripAccents(s: string): string {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const mapped = GREEK_ACCENT_MAP[ch];
+    if (mapped) {
+      out += mapped;
+    } else if (ch >= '\u0300' && ch <= '\u036f') {
+      continue;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 function decode(data: string): string[] {
@@ -54,32 +63,42 @@ function decode(data: string): string[] {
   return out;
 }
 
+function fetchWithSafeTimeout(url: string, ms = 8000): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { cache: 'force-cache', signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 function loadLetter(letter: string): Promise<void> {
-  if (loaded.has(letter)) return Promise.resolve();
-  const loader = LOADERS[letter];
-  if (!loader) return Promise.resolve();
+  if (loaded.has(letter) || !NAMES[letter]) return Promise.resolve();
   let p = pending.get(letter);
   if (!p) {
-    p = loader().then(m => {
-      const list = decode(m.default);
-      // Length buckets + O(1) accent-stripped lookup
-      const byLen = new Map<number, string[]>();
-      const byBare = new Map<string, string[]>();
-      for (const w of list) {
-        let b = byLen.get(w.length);
-        if (!b) byLen.set(w.length, b = []);
-        b.push(w);
+    p = fetchWithSafeTimeout(`${import.meta.env.BASE_URL}dict-el/${NAMES[letter]}.txt`)
+      .then(r => {
+        if (!r.ok) throw new Error(`Greek dictionary ${NAMES[letter]} HTTP ${r.status}`);
+        return r.text();
+      })
+      .then(raw => {
+        const list = decode(raw);
+        // Length buckets + O(1) accent-stripped lookup
+        const byLen = new Map<number, string[]>();
+        const byBare = new Map<string, string[]>();
+        for (let idx = 0; idx < list.length; idx++) {
+          const w = list[idx];
+          let b = byLen.get(w.length);
+          if (!b) byLen.set(w.length, b = []);
+          b.push(w);
 
-        const bare = stripAccents(w);
-        let ab = byBare.get(bare);
-        if (!ab) byBare.set(bare, ab = []);
-        ab.push(w);
-      }
-      loaded.set(letter, { set: new Set(list), list, byLen, byBare });
-    }).catch(err => {
-      // Offline / missing file: words stay "unknown" → API or 🟡, never a crash
-      console.warn(err);
-    }).finally(() => pending.delete(letter));
+          const bare = stripAccents(w);
+          let ab = byBare.get(bare);
+          if (!ab) byBare.set(bare, ab = []);
+          ab.push(w);
+        }
+        loaded.set(letter, { set: new Set(list), list, byLen, byBare });
+      }).catch(err => {
+        // Offline / missing file: words stay "unknown" → API or 🟡, never a crash
+        console.warn(err);
+      }).finally(() => pending.delete(letter));
     pending.set(letter, p);
   }
   return p;
@@ -90,7 +109,7 @@ export async function preloadGreekFor(text: string): Promise<string[]> {
   const letters = new Set<string>();
   for (const m of text.matchAll(/[\u0370-\u03FF\u1F00-\u1FFF][\p{L}\p{M}]*/gu)) {
     const b = greekBaseLetter(m[0]);
-    if (LOADERS[b] && !loaded.has(b)) letters.add(b);
+    if (NAMES[b] && !loaded.has(b)) letters.add(b);
   }
   await Promise.all([...letters].map(loadLetter));
   return [...letters];

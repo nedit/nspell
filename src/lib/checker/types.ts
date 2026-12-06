@@ -1,4 +1,4 @@
-export type IssueType = 'spelling' | 'grammar' | 'style';
+export type IssueType = 'spelling' | 'grammar' | 'style' | 'autocorrect';
 
 export interface Issue {
   id: string;

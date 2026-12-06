@@ -29,12 +29,15 @@ function loadLetter(letter: string): Promise<void> {
   if (loaded.has(letter) || !LETTERS.includes(letter)) return Promise.resolve();
   let p = pending.get(letter);
   if (!p) {
-    p = fetch(`${import.meta.env.BASE_URL}dict-en/${letter}.txt`)
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    p = fetch(`${import.meta.env.BASE_URL}dict-en/${letter}.txt`, { cache: 'force-cache', signal: ctrl.signal })
       .then(r => { if (!r.ok) throw new Error(`English dictionary ${letter} HTTP ${r.status}`); return r.text(); })
       .then(t => {
         const list = decode(t);
         const byLen = new Map<number, string[]>();
-        for (const w of list) {
+        for (let idx = 0; idx < list.length; idx++) {
+          const w = list[idx];
           let b = byLen.get(w.length);
           if (!b) byLen.set(w.length, b = []);
           b.push(w);
@@ -42,7 +45,7 @@ function loadLetter(letter: string): Promise<void> {
         loaded.set(letter, { set: new Set(list), list, byLen });
       })
       .catch(err => console.warn(err))
-      .finally(() => pending.delete(letter));
+      .finally(() => { clearTimeout(timer); pending.delete(letter); });
     pending.set(letter, p);
   }
   return p;

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FileText, Plus, Trash2, X, FolderOpen, Save } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import { Button } from '@project/components/ui/button';
@@ -160,6 +160,10 @@ export default function TemplatesDialog({ open, onOpenChange, onUseTemplate, cur
 
   const refreshUser = () => setUserTemplates(getUserTemplates());
 
+  useEffect(() => {
+    if (open) refreshUser();
+  }, [open]);
+
   const allTemplates = useMemo(() => {
     const source = activeTab === 'my' ? userTemplates : getBuiltinTemplates(templateLang);
     let result = source;
@@ -189,7 +193,7 @@ export default function TemplatesDialog({ open, onOpenChange, onUseTemplate, cur
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'protipa-backup.json'; a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success('📦 Αντίγραφο εξήχθη');
   };
 
@@ -200,13 +204,20 @@ export default function TemplatesDialog({ open, onOpenChange, onUseTemplate, cur
     const reader = new FileReader();
     reader.onload = evt => {
       try {
-        const imported = JSON.parse(evt.target?.result as string) as Template[];
+        const imported = JSON.parse(evt.target?.result as string) as Array<Partial<Template>>;
         if (!Array.isArray(imported)) throw new Error('Invalid');
+        let added = 0;
         imported.forEach(t => {
-          saveUserTemplate(t.name, t.category, t.content);
+          if (t && typeof t.name === 'string' && t.name.trim() && typeof t.content === 'string') {
+            const cat = (typeof t.category === 'string' && CATEGORIES.includes(t.category as TemplateCategory))
+              ? (t.category as TemplateCategory)
+              : 'Personal';
+            saveUserTemplate(t.name.trim(), cat, t.content);
+            added++;
+          }
         });
         refreshUser();
-        toast.success(`📥 ${imported.length} πρότυπα εισήχθησαν`);
+        toast.success(`📥 ${added} πρότυπα εισήχθησαν`);
       } catch {
         toast.error('Μη έγκυρο αρχείο');
       }

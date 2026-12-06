@@ -70,6 +70,10 @@ export function useTextToSpeech() {
     setIsSpeaking(false); setIsPaused(false);
   }, []);
 
+  useEffect(() => {
+    return () => { if (supported) window.speechSynthesis.cancel(); };
+  }, [supported]);
+
   return {
     isSpeaking, isPaused, supported,
     voices, selectedVoiceURI, setSelectedVoiceURI,
