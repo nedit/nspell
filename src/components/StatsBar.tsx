@@ -94,7 +94,7 @@ export default function StatsBar({ text, issues, autoFixCount = 0, savedAt, isDi
       {/* Issue counts */}
       {spelling    > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-spelling-border))' }}>{spelling} spell</span>}
       {grammar     > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-grammar-border))' }}>{grammar} gram</span>}
-      {autocorrect > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-autocorrect-border))' }}>{autocorrect} auto</span>}
+      {autocorrect > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-autocorrect-border))' }}>{autocorrect} correct</span>}
       {autoFixCount > 0 && <span className="font-semibold text-emerald-600 dark:text-emerald-400">✓ {autoFixCount} fixed</span>}
       {punctuation > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-punctuation-border))' }}>{punctuation} punct</span>}
       {style       > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-style-border))' }}>{style} style</span>}

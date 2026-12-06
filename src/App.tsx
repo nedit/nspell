@@ -235,7 +235,7 @@ export default function App() {
     setIssues([]);
     clearCache();
     setCheckKey(k => k + 1);
-    toast.success(`✨ Auto-Corrected ${fixable.length} item${fixable.length !== 1 ? 's' : ''}`);
+    toast.success(`✨ Corrected ${fixable.length} item${fixable.length !== 1 ? 's' : ''}`);
   }, [visibleIssues, text, setProgrammatic]);
 
   const handleLearnAll = useCallback(() => {

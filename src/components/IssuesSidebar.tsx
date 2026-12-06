@@ -12,7 +12,7 @@ const ALL_TYPES: IssueType[] = ['spelling', 'grammar', 'autocorrect', 'punctuati
 const TYPE_META: Record<IssueType, { label: string; short: string; colorVar: string; dot: string }> = {
   spelling:    { label: 'Spelling',    short: 'Sp', colorVar: '--hl-spelling-border',    dot: 'bg-red-500' },
   grammar:     { label: 'Grammar',     short: 'Gr', colorVar: '--hl-grammar-border',     dot: 'bg-yellow-500' },
-  autocorrect: { label: 'AutoCorrect', short: 'AC', colorVar: '--hl-autocorrect-border', dot: 'bg-emerald-500' },
+  autocorrect: { label: 'Correct',     short: 'Co', colorVar: '--hl-autocorrect-border', dot: 'bg-emerald-500' },
   punctuation: { label: 'Punctuation', short: 'Pu', colorVar: '--hl-punctuation-border', dot: 'bg-yellow-500' },
   style:       { label: 'Style',       short: 'St', colorVar: '--hl-style-border',       dot: 'bg-purple-500' },
   clarity:     { label: 'Clarity',     short: 'Cl', colorVar: '--hl-clarity-border',      dot: 'bg-blue-500' },
@@ -212,12 +212,12 @@ export default function IssuesSidebar({
             <div className="flex items-center gap-1.5 mb-1.5">
               <Wand2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                Auto-Corrected ({autoFixes.length})
+                Corrected ({autoFixes.length})
               </span>
               {onClearAutoFixes && (
                 <button
                   onClick={onClearAutoFixes}
-                  title="Clear auto-correct log"
+                  title="Clear corrected log"
                   className="ml-auto text-emerald-700/60 hover:text-emerald-800 dark:text-emerald-300/60 dark:hover:text-emerald-200 p-0.5 rounded"
                 >
                   <X className="h-3 w-3" />
@@ -296,7 +296,7 @@ export default function IssuesSidebar({
               className="w-full h-8 text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
               onClick={onBulkAutoCorrect}
             >
-              <Wand2 className="h-3.5 w-3.5" /> Auto-Correct
+              <Wand2 className="h-3.5 w-3.5" /> Correct All
               <Badge variant="secondary" className="bg-white/20 text-white text-[10px] px-1.5">
                 {autocorrectCount}
               </Badge>

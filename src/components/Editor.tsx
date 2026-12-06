@@ -186,7 +186,7 @@ export default function Editor({
           textareaRef.current?.setSelectionRange(selStart, selEnd);
         });
       }
-      toast.success(`✨ Auto-Corrected ${cap.count} capital letter${cap.count > 1 ? 's' : ''}`);
+      toast.success(`✨ Corrected ${cap.count} capital letter${cap.count > 1 ? 's' : ''}`);
     }
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();

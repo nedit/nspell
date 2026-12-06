@@ -104,7 +104,7 @@ export default function Header({
               { key: 'spelling' as const, label: 'spelling', icon: SpellCheck, color: 'hsl(var(--hl-spelling-border))', trackClass: 'bg-primary' },
               { key: 'grammar' as const, label: 'grammar', icon: BookType, color: 'hsl(var(--hl-grammar-border))', trackClass: 'bg-primary' },
               { key: 'style' as const, label: 'style', icon: Palette, color: 'hsl(var(--hl-style-border))', trackClass: 'bg-primary' },
-              { key: 'autocorrect' as const, label: 'autocorrect', icon: Wand2, color: 'hsl(var(--hl-autocorrect-border))', trackClass: 'bg-emerald-500' },
+              { key: 'autocorrect' as const, label: 'correct', icon: Wand2, color: 'hsl(var(--hl-autocorrect-border))', trackClass: 'bg-emerald-500' },
             ]).map(({ key, label, color, trackClass }) => (
               <Tooltip key={key}>
                 <TooltipTrigger asChild>
@@ -131,7 +131,7 @@ export default function Header({
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
                   {key === 'autocorrect'
-                    ? (categoryToggles?.[key] ? 'Disable smart auto-correct (green highlights)' : 'Enable smart auto-correct (capitalization, spacing, typos)')
+                    ? (categoryToggles?.[key] ? 'Disable smart correct (green highlights)' : 'Enable smart correct (capitalization, spacing, typos)')
                     : (categoryToggles?.[key] ? `Disable ${label} checking` : `Enable ${label} checking`)}
                 </TooltipContent>
               </Tooltip>
