@@ -1,0 +1,6 @@
+{
+  "name": "NSpell Pro - Advanced Spell Checker & Writing Assistant",
+  "description": "Professional spell checker, grammar assistant, and writing tool powered by nspell and Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

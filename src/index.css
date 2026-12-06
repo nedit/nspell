@@ -1,0 +1,298 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Lora:ital,wght@0,400..700;1,400..700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Backfilled during migration to 2.0 */
+    --font-serif: ui-serif;
+
+    /* ============================================
+       THEME SYSTEM VARIABLES - DO NOT REMOVE
+       ============================================ */
+    --background: 36 22% 97%;
+    --foreground: 220 28% 12%;
+    --muted: 36 14% 93%;
+    --muted-foreground: 220 10% 46%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 28% 12%;
+    --border: 220 15% 88%;
+    --input: 220 15% 88%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 28% 12%;
+    --primary: 222 58% 26%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 36 14% 93%;
+    --secondary-foreground: 220 28% 12%;
+    --accent: 36 14% 90%;
+    --accent-foreground: 220 28% 12%;
+    --destructive: 0 84% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --ring: 222 58% 40%;
+    --radius: 0.5rem;
+
+    --chart-1: 222 72% 48%; --chart-2: 212 85% 58%;
+    --chart-3: 198 78% 52%; --chart-4: 168 70% 42%; --chart-5: 142 62% 48%;
+
+    --sidebar-background: 36 16% 97%; --sidebar-foreground: 220 12% 30%;
+    --sidebar-primary: 222 58% 26%; --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 36 14% 92%; --sidebar-accent-foreground: 220 12% 20%;
+    --sidebar-border: 220 14% 88%; --sidebar-ring: 222 58% 46%;
+
+    --font-sans: 'Inter', 'Helvetica Neue', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+    --font-editor: 'Lora', 'Georgia', 'Times New Roman', serif;
+
+    --shadow-x: 0px; --shadow-y: 1px; --shadow-blur: 5px;
+    --shadow-spread: 0px; --shadow-opacity: 0.08; --shadow-color: #1a1a2e;
+
+    --shadow-2xs: var(--shadow-x) var(--shadow-y) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+    --shadow-xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+    --shadow-sm: var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 1.5) var(--shadow-spread) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+    --shadow-md: calc(var(--shadow-x) * 2) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 3) calc(var(--shadow-spread) - 1px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+    --shadow-lg: calc(var(--shadow-x) * 4) calc(var(--shadow-y) * 4) calc(var(--shadow-blur) * 5) calc(var(--shadow-spread) - 3px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 120%), transparent);
+    --shadow-xl: calc(var(--shadow-x) * 6) calc(var(--shadow-y) * 6) calc(var(--shadow-blur) * 7) calc(var(--shadow-spread) - 5px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 150%), transparent);
+    --shadow-2xl: 0 20px 60px -10px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+    --shadow: var(--shadow-md);
+
+    /* ── Editor highlight tokens ── */
+    --hl-spelling-bg:     0  90% 96%;
+    --hl-spelling-text:   0  65% 30%;
+    --hl-spelling-border: 0  72% 50%;
+
+    --hl-grammar-bg:     28 100% 95%;
+    --hl-grammar-text:   28  80% 30%;
+    --hl-grammar-border: 28  88% 48%;
+
+    --hl-style-bg:     268 68% 96%;
+    --hl-style-text:   268 52% 32%;
+    --hl-style-border: 268 58% 54%;
+
+    --hl-clarity-bg:     210 80% 96%;
+    --hl-clarity-text:   210 60% 28%;
+    --hl-clarity-border: 210 72% 50%;
+
+    --hl-punctuation-bg:     45 90% 95%;
+    --hl-punctuation-text:   40 70% 28%;
+    --hl-punctuation-border: 40 85% 48%;
+
+    --hl-unverified-bg:     48 80% 95%;
+    --hl-unverified-text:   45 50% 32%;
+    --hl-unverified-border: 45 70% 55%;
+  }
+
+  /* ══ DARK MODE ══ */
+  .dark {
+    --background: 222 22% 7%;
+    --foreground: 210 16% 90%;
+    --muted: 222 16% 12%;
+    --muted-foreground: 215 10% 54%;
+    --popover: 222 18% 10%;
+    --popover-foreground: 210 16% 90%;
+    --border: 222 14% 17%;
+    --input: 222 14% 17%;
+    --card: 222 18% 9.5%;
+    --card-foreground: 210 16% 90%;
+    --primary: 215 90% 65%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 16% 13%;
+    --secondary-foreground: 210 16% 86%;
+    --accent: 222 16% 13%;
+    --accent-foreground: 210 16% 86%;
+    --destructive: 0 78% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --ring: 215 85% 60%;
+
+    --sidebar-background: 222 20% 8%;
+    --sidebar-foreground: 210 12% 78%;
+    --sidebar-border: 222 14% 16%;
+    --sidebar-accent: 222 16% 12%;
+
+    /* Highlight tokens (dark) */
+    --hl-spelling-bg:     0  50% 16%;
+    --hl-spelling-text:   0  80% 78%;
+    --hl-spelling-border: 0  68% 54%;
+
+    --hl-grammar-bg:     28  50% 16%;
+    --hl-grammar-text:   28  80% 78%;
+    --hl-grammar-border: 28  78% 54%;
+
+    --hl-style-bg:     268 42% 16%;
+    --hl-style-text:   268 68% 78%;
+    --hl-style-border: 268 58% 58%;
+
+    --hl-clarity-bg:     210 42% 16%;
+    --hl-clarity-text:   210 68% 78%;
+    --hl-clarity-border: 210 58% 58%;
+
+    --hl-punctuation-bg:     40 42% 16%;
+    --hl-punctuation-text:   40 68% 78%;
+    --hl-punctuation-border: 40 68% 54%;
+
+    --hl-unverified-bg:     48 35% 16%;
+    --hl-unverified-text:   45 60% 78%;
+    --hl-unverified-border: 45 55% 55%;
+  }
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply font-sans antialiased bg-background text-foreground; }
+}
+
+/* ═══════════════════════════════════════════════
+   EDITOR — Lora serif, textarea + overlay system
+   ═══════════════════════════════════════════════ */
+
+.editor-overlay,
+.editor-textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* ✨ Premium editorial serif font */
+  font-family: var(--font-editor);
+  font-size: 1.05rem;
+  line-height: 1.95;
+  letter-spacing: 0.01em;
+  font-feature-settings: "liga" 1, "kern" 1;
+  padding: 2rem 2.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  border: none;
+  outline: none;
+  resize: none;
+  box-sizing: border-box;
+}
+
+/* Overlay — visual layer, no pointer interaction */
+.editor-overlay {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+/* Textarea — transparent text, visible caret */
+.editor-textarea {
+  color: transparent;
+  caret-color: hsl(var(--foreground));
+  background: transparent;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 2;
+}
+
+.editor-textarea::selection {
+  background-color: hsl(var(--primary) / 0.12);
+  color: transparent;
+}
+
+.editor-textarea::placeholder {
+  color: hsl(var(--muted-foreground) / 0.40);
+  font-style: italic;
+}
+
+/* Custom scrollbar — subtle and elegant */
+.editor-textarea::-webkit-scrollbar { width: 5px; }
+.editor-textarea::-webkit-scrollbar-track { background: transparent; }
+.editor-textarea::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+.editor-textarea::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.4); }
+
+/* ─── Highlight marks ─── */
+
+.hl-spelling, .hl-grammar, .hl-style {
+  border-radius: 2px;
+  font-weight: 700;
+  padding: 0 1px;
+  transition: filter 0.1s ease;
+}
+
+.hl-spelling {
+  background: hsl(var(--hl-spelling-bg));
+  color: hsl(var(--hl-spelling-text));
+  border-bottom: 2.5px solid hsl(var(--hl-spelling-border));
+}
+
+.hl-grammar {
+  background: hsl(var(--hl-grammar-bg));
+  color: hsl(var(--hl-grammar-text));
+  border-bottom: 2.5px solid hsl(var(--hl-grammar-border));
+}
+
+.hl-style {
+  background: hsl(var(--hl-style-bg));
+  color: hsl(var(--hl-style-text));
+  border-bottom: 2px dotted hsl(var(--hl-style-border));
+}
+
+.hl-clarity {
+  background: hsl(var(--hl-clarity-bg));
+  color: hsl(var(--hl-clarity-text));
+  border-bottom: 2px dashed hsl(var(--hl-clarity-border));
+}
+
+.hl-punctuation {
+  background: hsl(var(--hl-punctuation-bg));
+  color: hsl(var(--hl-punctuation-text));
+  border-bottom: 2.5px solid hsl(var(--hl-punctuation-border));
+}
+
+.hl-unverified {
+  background: hsl(var(--hl-unverified-bg));
+  color: hsl(var(--hl-unverified-text));
+  border-bottom: 2px dotted hsl(var(--hl-unverified-border));
+  opacity: 0.75;
+}
+
+.hl-selected {
+  filter: brightness(0.82) saturate(1.6);
+  outline: 1.5px solid currentColor;
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+/* ─── Popup badge chips ─── */
+.badge-spelling     { background: hsl(var(--hl-spelling-bg));     color: hsl(var(--hl-spelling-text)); }
+.badge-grammar      { background: hsl(var(--hl-grammar-bg));      color: hsl(var(--hl-grammar-text)); }
+.badge-style        { background: hsl(var(--hl-style-bg));        color: hsl(var(--hl-style-text)); }
+.badge-clarity      { background: hsl(var(--hl-clarity-bg));      color: hsl(var(--hl-clarity-text)); }
+.badge-punctuation  { background: hsl(var(--hl-punctuation-bg));  color: hsl(var(--hl-punctuation-text)); }
+.badge-unverified   { background: hsl(var(--hl-unverified-bg));   color: hsl(var(--hl-unverified-text)); }
+
+/* ─── Popup animation ─── */
+@keyframes popup-in {
+  from { opacity: 0; transform: scale(0.94) translateY(-6px); }
+  to   { opacity: 1; transform: scale(1)    translateY(0); }
+}
+.correction-popup { animation: popup-in 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* ─── Focus mode editor: max-width centered ─── */
+.editor-textarea.focus-mode,
+.editor-overlay.focus-mode {
+  padding: 2.5rem 3rem;
+}
+
+/* ─── Text-to-Speech wave animation ─── */
+@keyframes tts-wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50%       { transform: scaleY(1); }
+}
+
+/* ─── Dialogs / AlertDialogs — centred (default Radix) ─── */
+
+/* ─── Drag handle glow on hover ─── */
+[data-drag-handle]:hover { background: hsl(var(--primary) / 0.3); }
+
+/* ─── Smooth panel transitions ─── */
+.panel-transition { transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
