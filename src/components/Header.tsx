@@ -1,7 +1,9 @@
-import { Sparkles, ShieldCheck, WifiOff, PanelLeftClose, PanelLeftOpen, Focus, ArrowLeft, SpellCheck, BookType, Palette, Wand2 } from 'lucide-react';
+import { useState } from 'react';
+import { Sparkles, ShieldCheck, WifiOff, PanelLeftClose, PanelLeftOpen, Focus, Info, SpellCheck, BookType, Palette, Wand2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@project/components/ui/tooltip';
 import ThemeToggle from './ThemeToggle';
+import InfoDialog from './InfoDialog';
 import { cn } from '@project/components/lib/utils';
 
 type CategoryToggles = { spelling: boolean; grammar: boolean; style: boolean; autocorrect: boolean };
@@ -24,6 +26,8 @@ export default function Header({
   isDark, toggleTheme,
   categoryToggles, onToggleCategory,
 }: Props) {
+  const [infoOpen, setInfoOpen] = useState(false);
+
   return (
     <TooltipProvider>
       <header className={cn(
@@ -162,27 +166,27 @@ export default function Header({
           <TooltipContent>{focusMode ? 'Επιστροφή στην κανονική προβολή' : 'Λειτουργία εστίασης — χωρίς αποσπάσεις'}</TooltipContent>
         </Tooltip>
 
-        {/* ── Dark / Light toggle ── */}
-        <ThemeToggle isDark={isDark} toggle={toggleTheme} />
-
-        {/* ── Back to GRmagazin ── */}
+        {/* ── Info & Help modal button (icon only) ── */}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
-              variant="outline"
-              size="sm"
-              className="h-7 gap-1.5 text-xs font-medium"
-              asChild
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              onClick={() => setInfoOpen(true)}
+              aria-label="Info & Help"
             >
-              <a href="https://grmagazin.blogspot.com/" target="_blank" rel="noopener noreferrer">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                BACK
-              </a>
+              <Info className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Επιστροφή στο GRmagazin</TooltipContent>
+          <TooltipContent>Info &amp; Help</TooltipContent>
         </Tooltip>
+
+        {/* ── Dark / Light toggle ── */}
+        <ThemeToggle isDark={isDark} toggle={toggleTheme} />
       </header>
+
+      <InfoDialog open={infoOpen} onOpenChange={setInfoOpen} />
 
       {/* Gradient accent line */}
       {!focusMode && <div className="h-px shrink-0 bg-gradient-to-r from-transparent via-primary/20 to-transparent" />}

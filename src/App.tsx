@@ -9,7 +9,6 @@ import IssuesSidebar from '@/components/IssuesSidebar';
 import ParaphrasePanel from '@/components/ParaphrasePanel';
 import ThreePanelLayout from '@/components/layout/ThreePanelLayout';
 import LeftPanel from '@/components/layout/LeftPanel';
-import SpellDebugPanel from '@/components/SpellDebugPanel';
 import { useTheme } from '@/hooks/useTheme';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { useHistory } from '@/hooks/useHistory';
@@ -431,7 +430,6 @@ export default function App() {
         onToggleLeft={() => setLeftCollapsed(c => !c)}
         onToggleRight={() => setRightCollapsed(c => !c)}
         focusMode={focusMode} />
-      <SpellDebugPanel />
     </div>
   );
 }

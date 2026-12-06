@@ -11,6 +11,7 @@ import { clearCache } from '@/lib/languagetool';
 import { downloadBackup, restoreBackup } from '@/lib/backup';
 import { LANGUAGES } from '@/types';
 import { toast } from 'sonner';
+import SpellDebugPanel from '@/components/SpellDebugPanel';
 
 interface Props {
   language: string;
@@ -211,6 +212,8 @@ export default function LeftPanel({ language, onLanguageChange, onTranslate, tra
           </>
         )}
       </div>
+
+      <SpellDebugPanel />
     </div>
   );
 }

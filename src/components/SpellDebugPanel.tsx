@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Bug, ChevronUp, ChevronDown, Trash2, Copy, Check } from 'lucide-react';
+import { Bug, ChevronUp, ChevronDown, Trash2, Copy, Check, RefreshCw } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Badge } from '@project/components/ui/badge';
 import { ScrollArea } from '@project/components/ui/scroll-area';
@@ -16,9 +16,9 @@ const PHASE_COLORS: Record<SpellDebugLog['phase'], string> = {
 };
 
 const VERIFICATION_LEGEND = [
-  { emoji: '🟢', label: 'Verified correct' },
-  { emoji: '🔴', label: 'Confirmed error' },
-  { emoji: '🟡', label: 'Unknown / not verified (NOT a spelling error)' },
+  { emoji: '🟢', label: 'OK' },
+  { emoji: '🔴', label: 'Error' },
+  { emoji: '🟡', label: 'Unverified' },
 ];
 
 export default function SpellDebugPanel() {
@@ -55,63 +55,69 @@ export default function SpellDebugPanel() {
 
   const errorCount = logs.filter(l => l.phase === 'error').length;
   const apiCount = logs.filter(l => l.phase === 'api').length;
+  const stats = dictionary.getStats();
 
   return (
-    <div className={cn(
-      'fixed bottom-0 left-0 right-0 z-50 transition-all border-t border-border bg-card/95 backdrop-blur-sm shadow-lg',
-      expanded ? 'h-[280px]' : 'h-8',
-    )}>
-      {/* Header bar — always visible */}
+    <div
+      className={cn(
+        'border-t border-border bg-muted/20 shrink-0 transition-all duration-200 flex flex-col',
+        expanded ? 'h-[230px]' : 'h-8',
+      )}
+    >
+      {/* Header bar — confined to left toolbar */}
       <button
+        type="button"
         onClick={() => setExpanded(e => !e)}
-        className="w-full h-8 px-3 flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="w-full h-8 px-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors shrink-0"
       >
         <Bug className="h-3 w-3 shrink-0" />
-        <span className="font-mono font-semibold">Spell Debug</span>
+        <span className="font-mono font-semibold truncate">Spell Debug</span>
         {logs.length > 0 && (
-          <Badge variant="secondary" className="text-[9px] h-4 px-1.5 font-mono">
+          <Badge variant="secondary" className="text-[9px] h-4 px-1 font-mono shrink-0">
             {logs.length}
           </Badge>
         )}
         {errorCount > 0 && (
-          <Badge variant="destructive" className="text-[9px] h-4 px-1.5 font-mono">
-            {errorCount} err
+          <Badge variant="destructive" className="text-[9px] h-4 px-1 font-mono shrink-0">
+            {errorCount}
           </Badge>
         )}
         {apiCount > 0 && (
-          <Badge className="text-[9px] h-4 px-1.5 font-mono bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30">
-            {apiCount} api
+          <Badge className="text-[9px] h-4 px-1 font-mono bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 shrink-0">
+            {apiCount}
           </Badge>
         )}
-        <span className="text-[9px] font-mono ml-auto flex items-center gap-2">
-          <span>Dict: {dictionary.getWordCount()}w</span>
-          <span>Learn: {dictionary.getCorrectionCount()}c</span>
-          <span>Verified: {dictionary.getStats().verifiedWords}v</span>
+        <span className="ml-auto shrink-0">
+          {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
         </span>
-        {expanded ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronUp className="h-3 w-3 shrink-0" />}
       </button>
 
       {/* Expanded log area */}
       {expanded && (
-        <div className="flex flex-col h-[calc(100%-32px)]">
-          {/* Toolbar */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-border">
-            <Button variant="ghost" size="sm" className="h-6 text-[10px] gap-1 px-2" onClick={() => { clearDebugLogs(); refresh(); }}>
-              <Trash2 className="h-2.5 w-2.5" /> Clear
-            </Button>
-            <Button variant="ghost" size="sm" className="h-6 text-[10px] gap-1 px-2" onClick={handleCopy}>
-              {copied ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
-              {copied ? 'Copied' : 'Copy All'}
-            </Button>
-            <Button variant="ghost" size="sm" className="h-6 text-[10px] gap-1 px-2" onClick={refresh}>
-              Refresh
-            </Button>
+        <div className="flex flex-col flex-1 min-h-0 border-t border-border/60 bg-card/70">
+          {/* Compact counters + actions */}
+          <div className="flex items-center justify-between gap-1 px-2 py-1 border-b border-border/60">
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" className="h-5 text-[9px] gap-1 px-1.5" onClick={() => { clearDebugLogs(); refresh(); }}>
+                <Trash2 className="h-2.5 w-2.5" /> Clear
+              </Button>
+              <Button variant="ghost" size="sm" className="h-5 text-[9px] gap-1 px-1.5" onClick={handleCopy}>
+                {copied ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button variant="ghost" size="sm" className="h-5 text-[9px] px-1" onClick={refresh} title="Refresh">
+                <RefreshCw className="h-2.5 w-2.5" />
+              </Button>
+            </div>
+            <span className="text-[9px] font-mono text-muted-foreground/80 truncate">
+              {stats.words}w · {stats.corrections}c · {stats.verifiedWords}v
+            </span>
           </div>
 
-          {/* Verification states legend */}
-          <div className="flex items-center gap-3 px-3 py-1 border-b border-border text-[9px] text-muted-foreground">
+          {/* Compact legend */}
+          <div className="flex items-center gap-2 px-2 py-1 border-b border-border/50 text-[9px] text-muted-foreground flex-wrap">
             {VERIFICATION_LEGEND.map(v => (
-              <span key={v.emoji} className="flex items-center gap-1">
+              <span key={v.emoji} className="flex items-center gap-0.5">
                 <span>{v.emoji}</span>
                 <span>{v.label}</span>
               </span>
@@ -119,29 +125,31 @@ export default function SpellDebugPanel() {
           </div>
 
           {/* Log entries */}
-          <ScrollArea className="flex-1 px-3">
+          <ScrollArea className="flex-1 min-h-0 px-2">
             {logs.length === 0 ? (
-              <div className="py-4 text-center text-xs text-muted-foreground">
-                No debug logs yet. Click <strong>Spell Check</strong> to generate logs.
+              <div className="py-5 text-center text-[10px] text-muted-foreground leading-relaxed px-2">
+                No debug logs yet.<br />Run <strong>Spell Check</strong> to inspect checks.
               </div>
             ) : (
-              <div className="py-1 space-y-0.5 font-mono text-[10px] leading-relaxed">
+              <div className="py-1 space-y-1 font-mono text-[9px] leading-snug">
                 {logs.map((log, i) => (
-                  <div key={i} className="flex items-start gap-1.5 py-0.5">
-                    <span className="text-muted-foreground/50 shrink-0 w-[60px]">
-                      {new Date(log.ts).toLocaleTimeString('en-GB', { hour12: false })}
-                    </span>
-                    <span className={cn('px-1 rounded text-[9px] font-bold uppercase shrink-0', PHASE_COLORS[log.phase])}>
-                      {log.phase}
-                    </span>
-                    <span className="text-foreground/80 break-all">
+                  <div key={i} className="flex flex-col gap-0.5 py-0.5 border-b border-border/30 last:border-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-muted-foreground/60 shrink-0">
+                        {new Date(log.ts).toLocaleTimeString('en-GB', { hour12: false })}
+                      </span>
+                      <span className={cn('px-1 rounded text-[8px] font-bold uppercase shrink-0', PHASE_COLORS[log.phase])}>
+                        {log.phase}
+                      </span>
+                    </div>
+                    <div className="text-foreground/85 break-words">
                       {log.message}
                       {log.data && (
-                        <span className="text-muted-foreground/60 ml-1">
+                        <span className="text-muted-foreground/70 ml-1 break-all">
                           {JSON.stringify(log.data)}
                         </span>
                       )}
-                    </span>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -91,6 +91,18 @@ export default function StatsBar({ text, issues, autoFixCount = 0, savedAt, isDi
 
       <div className="flex-1" />
 
+      {/* Sponsor link in footer middle */}
+      <a
+        href="https://grmagazin.blogspot.com/p/donate.html"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:underline underline-offset-2 transition-colors px-2 py-0.5 rounded-full hover:bg-rose-500/10"
+      >
+        ❤️ Support this App
+      </a>
+
+      <div className="flex-1" />
+
       {/* Issue counts */}
       {spelling    > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-spelling-border))' }}>{spelling} spell</span>}
       {grammar     > 0 && <span className="font-semibold" style={{ color: 'hsl(var(--hl-grammar-border))' }}>{grammar} gram</span>}
